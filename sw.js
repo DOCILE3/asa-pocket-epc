@@ -1,5 +1,6 @@
-const VERSION='asa-pocket-shell-0.6.59';
-const FILES=['./','./index.html','./style.css?v=56','./app.js?v=52','./split-packs.js?v=13','./generic-v81.js?v=2','./generic-v81-layout.json','./model-browse.js?v=12','./model-illustrations.js?v=9','./resolver.js','./resolver.js?v=39','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png'];
+const VERSION='asa-pocket-shell-0.6.61';
+const FILES=['./','./index.html','./style.css?v=57','./app.js?v=54','./split-packs.js?v=13','./generic-v81.js?v=2','./generic-v81-layout.json','./model-browse.js?v=12','./model-illustrations.js?v=9','./resolver.js','./resolver.js?v=39','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png'];
+const LAZY_FILES=['./sqlite-reader.worker.js?v=2','./vendor/sqlite-wasm-3.54.1/sqlite3.mjs','./vendor/sqlite-wasm-3.54.1/sqlite3.wasm'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(FILES)));
  self.skipWaiting();
@@ -18,7 +19,8 @@ self.addEventListener('fetch',event=>{
    return (await cache.match(root.href))||Response.error();
   }));return;
  }
- const allowed=new Set(FILES.map(file=>new URL(file,self.registration.scope).href));
+ const allowed=new Set([...FILES,...LAZY_FILES].map(file=>new URL(file,self.registration.scope).href));
  if(!allowed.has(url.href))return;
- event.respondWith(caches.open(VERSION).then(async cache=>(await cache.match(event.request))||fetch(event.request)));
+ const lazy=LAZY_FILES.some(file=>new URL(file,self.registration.scope).href===url.href);
+ event.respondWith(caches.open(VERSION).then(async cache=>{const cached=await cache.match(event.request);if(cached)return cached;const response=await fetch(event.request);if(lazy&&response.ok)await cache.put(event.request,response.clone());return response;}));
 });

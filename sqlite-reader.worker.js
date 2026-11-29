@@ -1,0 +1,113 @@
+import sqlite3InitModule from './vendor/sqlite-wasm-3.54.1/sqlite3.mjs';
+
+const DB_PATH = '/asa-independent-test.sqlite';
+let sqlite3;
+let pool;
+
+async function getPool() {
+  if (pool) return pool;
+  postMessage({ type: 'status', text: 'Starting the SQLite reader…' });
+  sqlite3 = await sqlite3InitModule({
+    locateFile: file => new URL(`./vendor/sqlite-wasm-3.54.1/${file}`, self.location.href).href
+  });
+  pool = await sqlite3.installOpfsSAHPoolVfs({
+    name: 'asa-pocket-sqlite-test',
+    directory: 'asa-pocket-sqlite-test',
+    initialCapacity: 6,
+    preserveOnInitFailure: true
+  });
+  return pool;
+}
+
+function validateDatabase(poolUtil, filename) {
+  const db = new poolUtil.OpfsSAHPoolDb(filename, 'r');
+  try {
+    const tables = db.selectValues("SELECT name FROM sqlite_master WHERE type='table'");
+    if (!tables.includes('vin')) throw new Error('The database does not contain the expected vin table.');
+    const columnRows = db.selectArrays('PRAGMA table_info(vin)');
+    const names = columnRows.map(row => row[1]);
+    for (const required of ['chassis', 'serial', 'model', 'classification']) {
+      if (!names.includes(required)) throw new Error(`The vin table is missing the ${required} field.`);
+    }
+    return {
+      userVersion: db.selectValue('PRAGMA user_version'),
+      pageCount: db.selectValue('PRAGMA page_count'),
+      pageSize: db.selectValue('PRAGMA page_size'),
+      tableCount: tables.length,
+      vinColumns: names
+    };
+  } finally {
+    db.close();
+  }
+}
+
+async function importDatabase(file) {
+  if (!(file instanceof File) || !file.size) throw new Error('Choose a non-empty SQLite database file.');
+  if (!/\.(sqlite|db)$/i.test(file.name)) throw new Error('Choose a .sqlite or .db file.');
+  const poolUtil = await getPool();
+  const reader = file.stream().getReader();
+  let bytesRead = 0;
+  let lastUpdate = 0;
+  try {
+    const size = await poolUtil.importDb(DB_PATH, async () => {
+      const { value, done } = await reader.read();
+      if (done) return undefined;
+      bytesRead += value.byteLength;
+      const now = Date.now();
+      if (now - lastUpdate > 400) {
+        lastUpdate = now;
+        postMessage({ type: 'progress', bytesRead, total: file.size });
+      }
+      return value;
+    });
+    const schema = validateDatabase(poolUtil, DB_PATH);
+    return { size, schema };
+  } catch (error) {
+    try {
+      await poolUtil.removeVfs();
+      pool = undefined;
+      sqlite3 = undefined;
+    } catch { /* Keep the import error; recovery remains available through browser storage controls. */ }
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function lookup(chassisInput) {
+  const match = /^([A-Z0-9]+)-([0-9]{1,})$/i.exec(chassisInput.trim());
+  if (!match) throw new Error('Enter a chassis number in the form MODEL-1234567.');
+  const poolUtil = await getPool();
+  const db = new poolUtil.OpfsSAHPoolDb(DB_PATH, 'r');
+  try {
+    const rows = db.selectObjects(
+      'SELECT chassis, serial, model, classification, production_code, opc, exterior, interior FROM vin WHERE upper(chassis)=upper(?) AND upper(serial)=upper(?) LIMIT 20',
+      [match[1], match[2]]
+    );
+    return rows;
+  } finally {
+    db.close();
+  }
+}
+
+async function removeDatabase() {
+  const poolUtil = await getPool();
+  await poolUtil.removeVfs();
+  pool = undefined;
+  sqlite3 = undefined;
+  return true;
+}
+
+onmessage = async event => {
+  const { id, action, file, chassis } = event.data || {};
+  try {
+    let result;
+    if (action === 'import') result = await importDatabase(file);
+    else if (action === 'lookup') result = await lookup(chassis);
+    else if (action === 'remove') result = await removeDatabase();
+    else throw new Error('Unknown SQLite reader action.');
+    postMessage({ type: 'result', id, result });
+  } catch (error) {
+    postMessage({ type: 'error', id, message: error?.message || String(error) });
+  }
+};
