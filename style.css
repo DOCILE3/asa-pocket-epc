@@ -286,3 +286,10 @@ body:has(#workspace:not([hidden])) .homePanel #sourceModelSearch .vehicleActions
   border-color:var(--asa-light-border);
   color:var(--asa-light-text);
 }
+#sqliteResolverForm{margin-top:18px}
+#sqliteResolverForm>label{display:block;margin:12px 0 6px;font-weight:700}
+#sqliteResolverForm>input{width:100%;margin-bottom:8px}
+#sqliteResolverForm .search{display:flex;gap:8px}
+#sqliteResolverForm .search input{min-width:0;flex:1}
+#sqliteResolverOutput{margin-top:12px}
+#sqliteResolverOutput pre{max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--asa-panel,#1c232b);border-radius:10px}

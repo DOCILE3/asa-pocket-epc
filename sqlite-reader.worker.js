@@ -90,6 +90,20 @@ async function lookup(chassisInput) {
   }
 }
 
+async function resolve(chassis, pnc) {
+  const poolUtil = await getPool();
+  const db = new poolUtil.OpfsSAHPoolDb(DB_PATH, 'r');
+  try {
+    const { ASAResolver } = await import('./resolver-v098c-orchestrator.js');
+    const resolver = new ASAResolver(db);
+    const result = await resolver.resolve({ chassis, pnc });
+    if (result.confirmed_parts?.length) throw new Error('Experimental resolver returned a prohibited confirmed-parts result.');
+    return result;
+  } finally {
+    db.close();
+  }
+}
+
 async function removeDatabase() {
   const poolUtil = await getPool();
   await poolUtil.removeVfs();
@@ -99,11 +113,12 @@ async function removeDatabase() {
 }
 
 onmessage = async event => {
-  const { id, action, file, chassis } = event.data || {};
+  const { id, action, file, chassis, pnc } = event.data || {};
   try {
     let result;
     if (action === 'import') result = await importDatabase(file);
     else if (action === 'lookup') result = await lookup(chassis);
+    else if (action === 'resolve') result = await resolve(chassis, pnc);
     else if (action === 'remove') result = await removeDatabase();
     else throw new Error('Unknown SQLite reader action.');
     postMessage({ type: 'result', id, result });
