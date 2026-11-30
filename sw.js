@@ -1,5 +1,5 @@
-const VERSION='asa-pocket-shell-0.6.66';
-const FILES=['./','./index.html','./style.css?v=59','./app.js?v=58','./split-packs.js?v=13','./generic-v81.js?v=2','./generic-v81-layout.json','./model-browse.js?v=12','./model-illustrations.js?v=9','./resolver.js','./resolver.js?v=39','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png'];
+const VERSION='asa-pocket-shell-0.6.67';
+const FILES=['./','./index.html','./style.css?v=59','./app.js?v=59','./split-packs.js?v=13','./generic-v81.js?v=2','./generic-v81-layout.json','./model-browse.js?v=12','./model-illustrations.js?v=9','./resolver.js','./resolver.js?v=39','./manifest.webmanifest','./icon.svg','./icon-180.png','./icon-192.png','./icon-512.png'];
 const LAZY_FILES=['./sqlite-reader.worker.js?v=4','./resolver-v098c-orchestrator.js','./resolver-v098c-sqlite-adapter.js','./resolver-v098c-applicability.js','./vendor/sqlite-wasm-3.54.1/sqlite3.mjs','./vendor/sqlite-wasm-3.54.1/sqlite3.wasm'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(FILES)));
