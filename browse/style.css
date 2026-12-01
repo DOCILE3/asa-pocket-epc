@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+[hidden] { display:none !important; }
+:root { color-scheme: dark; font: 16px system-ui,sans-serif; color:#ecedf0; background:#121519; }
+body { margin:0; }
+header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem max(1.25rem,calc((100vw - 1180px)/2)); border-bottom:1px solid #363e49; background:#1a2027; }
+.brand { font-weight:750; white-space:nowrap; }
+.brand span { color:#ff6668; }
+.mode, footer, #summary, #status, #diagram-status { color:#bac4cf; }
+main { width:min(1180px,calc(100% - 2.5rem)); margin:2rem auto; }
+h1 { margin:0 0 1.1rem; font-size:2rem; }
+h2 { margin:0 0 1rem; font-size:1.22rem; }
+label { display:block; margin:0 0 .4rem; font-weight:650; }
+input,select,button { font:inherit; color:inherit; padding:.66rem .8rem; border-radius:.45rem; border:1px solid #566474; background:#14191f; }
+input { width:min(22rem,100%); text-transform:uppercase; }
+.input-row { display:flex; flex-wrap:wrap; gap:.5rem; }
+button { cursor:pointer; }
+form button { background:#ba242b; border-color:#dc464c; font-weight:700; }
+button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
+:focus-visible { outline:2px solid #ffc682; outline-offset:2px; }
+.workspace { display:grid; grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr); gap:1rem; align-items:start; }
+.browse,.drawing { padding:1rem; border:1px solid #363e49; border-radius:.7rem; background:#1a2027; }
+.browse select, #callout { width:100%; margin-bottom:1rem; }
+#thumbnail { max-width:100%; display:block; margin:0 auto 1rem; border-radius:.35rem; }
+.routes { display:grid; gap:.45rem; }
+.routes button { text-align:left; overflow-wrap:anywhere; }
+#stage { position:relative; width:100%; margin-bottom:1rem; background:#fff; }
+#diagram { display:block; width:100%; height:auto; }
+#overlays { position:absolute; inset:0; overflow:hidden; }
+#overlays button { position:absolute; padding:0; border:1px solid #1256a7; border-radius:0; background:#87c5ff37; }
+#overlays button:hover, #overlays button[aria-pressed="true"] { border-color:#981a19; background:#ff997052; }
+.table-wrap { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; }
+th,td { text-align:left; padding:.5rem; border-bottom:1px solid #46515f; vertical-align:top; }
+footer { text-align:center; padding:1rem; }
+@media(max-width:680px){ .workspace{grid-template-columns:1fr;} header{padding:1rem;} }
+
+
+a {color:#9cc9ff;}
+pre {white-space:pre-wrap;overflow-wrap:anywhere;}

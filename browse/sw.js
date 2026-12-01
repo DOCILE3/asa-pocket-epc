@@ -1,0 +1,18 @@
+const CACHE='asa-v3-combined-browse-3.0.0-rc1-20261201';
+const BASE=new URL('../',self.location.href);
+const FILES=["browse/","browse/index.html","browse/style.css","browse/app.js","browse/browser.js","browse/worker.mjs","browse/reader-vfs.mjs","browse/catalogue.mjs","wasm/sqlite3.mjs","wasm/sqlite3.wasm","catalogue-import/manifest.mjs","catalogue-import/resolver-db.mjs","import/manifest.mjs","catalogue-import/vendor/applicability.js","catalogue-import/vendor/asa_resolver.js","catalogue-import/vendor/asa_resolver_v0_09_8c.js","catalogue-import/vendor/asa_resolver_v0_09_9a3.js","catalogue-import/vendor/asa_resolver_v0_09_9b.js","catalogue-import/vendor/asa_resolver_v0_09_9c2.js","catalogue-import/vendor/asa_resolver_v0_10.js","catalogue-import/vendor/binary.js","catalogue-import/vendor/replacement_lookup_v0_09_9f.js","catalogue-import/vendor/selection_order_v0_09_9e1.js","catalogue-import/vendor/sqlite_adapter.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png"].map(path=>new URL(path,BASE).href);
+const PATHS=new Set(FILES.map(value=>new URL(value).pathname));
+self.addEventListener('install',event=>{
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',event=>{
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('asa-v3-combined-browse-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
+});
+self.addEventListener('message',event=>{
+  if(event.data==='cache-status')event.source?.postMessage({type:'asa-browse-cached'});
+});
+self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.method!=='GET'||url.origin!==BASE.origin||!PATHS.has(url.pathname))return;
+  event.respondWith(caches.open(CACHE).then(cache=>cache.match(event.request,{ignoreSearch:true})).then(response=>response??fetch(event.request)));
+});

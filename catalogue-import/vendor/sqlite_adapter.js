@@ -1,11 +1,7 @@
 // Read-only native SQLite adapter, ported from the retained independent Python lookup.
-import {blockIndex,sorted} from './resolver-v098c-applicability.js';
-
-function BufferFrom(raw){
- const data=raw instanceof Uint8Array?raw:new Uint8Array(raw);
- return {length:data.length,[Symbol.iterator]:()=>data[Symbol.iterator](),subarray:(...a)=>BufferFrom(data.subarray(...a)),readUIntLE(o,n){let v=0;for(let i=n-1;i>=0;i--)v=v*256+data[o+i];return v;},readUInt16LE(o){return data[o]+data[o+1]*256;},readUIntBE(o,n){let v=0;for(let i=0;i<n;i++)v=v*256+data[o+i];return v;},toString(enc){if(enc==='hex')return Array.from(data,x=>x.toString(16).padStart(2,'0')).join('');return new TextDecoder().decode(data);}};
-}
-const Buffer={from:BufferFrom};
+import {DatabaseSync} from '../resolver-db.mjs';
+import {Buffer} from './binary.js';
+import {blockIndex,sorted} from './applicability.js';
 const has=(o,k)=>Object.hasOwn(o,k), count=xs=>{const o={};for(const x of xs)o[x]=(o[x]??0)+1;return o;};
 const ascii=b=>[...b].map(x=>x<128?String.fromCharCode(x):'\\x'+x.toString(16).padStart(2,'0')).join('').replace(/ +$/,'');
 const vinNames=['serial','chassis','xref','production_code','model','classification','year_raw','opc','exterior','interior','paint','sef','bcc','bcf','cfc'];
@@ -23,10 +19,10 @@ function evaluate(s,o,r){const v=r.physical,m=r.model_context_candidate,cl=v.cla
 function groupMatch(r,s,o){const p=r.physical,c={model:r.context.model===s.model?'match':'mismatch',classification:!p.classes?.length?'unrestricted_hypothesis':p.classes.includes(s.classification)?'match':'mismatch'},x=blockIndex(s.production_code),a=blockIndex(p.start),b=blockIndex(p.end);c.date=x===null||(p.start!=null&&a===null)||(p.end!=null&&b===null)||(a!==null&&b!==null&&a>b)?'unknown':(a!==null&&a>x)||(b!==null&&b<x)?'outside':'within_known_bounds';c.option=!p.opc?.length?'absent':o.status!=='single_candidate_set'?'unknown':p.opc.length!==1?'unknown_multiple':o.candidate_options.some(x=>x.code===p.opc[0])?'match':'mismatch';return {checks:c,retained:!Object.values(c).includes('mismatch')&&c.date!=='outside'};}
 const groupId=r=>r.context.main+'-'+r.context.sub;
 export class SQLiteAdapter{
- constructor(db){this.db=db;const meta=Object.fromEntries(this.all('SELECT key,value FROM metadata').map(r=>[r.key,r.value])),ext=Object.fromEntries(this.all('SELECT key,value FROM extension_meta').map(r=>[r.key,r.value]));if(meta.build_complete!=='true'||!['0.08','0.09.5'].includes(meta.version)||ext.version!=='0.09.5'||ext.build_complete!=='true'||ext.archive_sha256!==meta.archive_sha256)throw Error('incomplete or mismatched database');}
- close(){}
- all(sql,...args){return this.db.selectObjects(sql,args.map(x=>x??null));}
- get(sql,...args){return this.db.selectObject(sql,args.map(x=>x??null))??null;}
+ constructor(path){this.db=new DatabaseSync(path,{readOnly:true});try{const meta=Object.fromEntries(this.all('SELECT key,value FROM metadata').map(r=>[r.key,r.value])),ext=Object.fromEntries(this.all('SELECT key,value FROM extension_meta').map(r=>[r.key,r.value]));if(meta.build_complete!=='true'||!['0.08','0.09.5'].includes(meta.version)||ext.version!=='0.09.5'||ext.build_complete!=='true'||ext.archive_sha256!==meta.archive_sha256)throw Error('incomplete or mismatched database');this.db.exec('PRAGMA query_only=ON');}catch(e){this.db.close();throw e;}}
+ close(){this.db.close();}
+ all(sql,...args){return this.db.prepare(sql).all(...args.map(x=>x??null));}
+ get(sql,...args){return this.db.prepare(sql).get(...args.map(x=>x??null))??null;}
  desc(lang,id){return this.get('SELECT offset,text,raw_hex,flag FROM description WHERE language=? AND id=?',lang,id);}
  vinEvidence(r){const raw=Buffer.from(r.raw),source=this.get('SELECT image,path,image_sha256 FROM source_file WHERE disc=? AND path=?',r.disc,`/M00/EPC/DATA1/${r.disc}/VIN.BIN;1`);if(!source)throw Error('missing VIN source');return {disc:r.disc,source,offset:r.offset,length:raw.length,serial_index_key:r.serial,record_hex:raw.toString('hex'),...vinDecode(raw)};}
  vehicles(ch,serial){const sk=serialKey(serial);return this.all('SELECT * FROM vin WHERE chassis=? AND serial=? ORDER BY disc',ch,sk).map(r=>{const row=this.vinEvidence(r),refs=[],seen=new Set([sk]);let cur=row,status='no_xref';while(cur.physical_fields.xref!==null){const k=serialKey(cur.physical_fields.xref);if(seen.has(k)){status='cycle';break;}seen.add(k);const matches=this.all('SELECT * FROM vin WHERE chassis=? AND serial=? AND disc=?',ch,k,r.disc);if(matches.length!==1){status=matches.length?'ambiguous_target':'missing_target';break;}cur=this.vinEvidence(matches[0]);refs.push(cur);status='target_found';if(refs.length>=64){status='depth_limit';break;}}Object.assign(row,{xref_status:status,xref_chain:refs});return reconstruct(ch,serial,row);});}
