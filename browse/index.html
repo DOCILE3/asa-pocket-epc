@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASA Pocket EPC · V3 Preview</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icon.svg">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header><div class="brand"><span>ASA</span> Pocket EPC</div><span class="mode">V3.0 RC1</span></header>
+<main>
+<section class="search">
+  <h1>Find a chassis</h1>
+  <p id="catalogue-storage" role="status">Checking installed databases…</p>
+  <p id="storage-links" hidden><a href="../catalogue-import/">Main catalogue</a> · <a href="../import/">Illustration companion</a></p>
+  <p id="offline-shell" role="status"></p>
+  <form id="search">
+    <label for="chassis">Chassis number</label>
+    <div class="input-row"><input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off"><button>Find chassis</button></div>
+  </form>
+  <p id="status" role="status"></p>
+</section>
+<section id="vehicle-panel" hidden>
+  <div id="vehicle-choice" hidden><label for="vehicle">Vehicle record</label><select id="vehicle"></select></div>
+  <p id="summary"></p>
+</section>
+<div class="workspace" id="workspace" hidden>
+  <section class="browse" aria-label="Browse catalogue">
+    <h2>Browse</h2>
+    <label for="group">Group</label><select id="group"></select>
+    <label for="subgroup">Subgroup</label><select id="subgroup"></select>
+    <img id="thumbnail" alt="Subgroup thumbnail" hidden>
+    <div id="routes" class="routes"></div>
+  </section>
+  <section class="drawing">
+    <h2 id="diagram-title">Diagram</h2>
+    <p id="diagram-status" role="status">Select a diagram to begin.</p>
+    <div id="stage" hidden><img id="diagram" alt=""><div id="overlays"></div></div>
+    <label id="callout-label" for="callout" hidden>Choose a PNC</label>
+    <select id="callout" hidden></select>
+    <section id="parts" aria-live="polite" hidden></section>
+  </section>
+</div>
+</main>
+<footer>Experimental candidate results. Verify fitment before ordering.</footer>
+</body>
+</html>
