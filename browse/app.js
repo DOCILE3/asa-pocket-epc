@@ -4,6 +4,7 @@ const node = (tag, label) => Object.assign(document.createElement(tag), { textCo
 
 let data, vehicleIndex = 0, routeIndex, activeDiagram;
 let searchRun = 0, diagramRun = 0, partsRun = 0;
+let savedCatalogueScroll;
 let series = [], page = 0, returnTile, swipe, slideTimer;
 const adjacent = new Map();
 const browsePositions = new Map();
@@ -136,10 +137,13 @@ async function changeSavedVehicle(remove) {
 }
 
 $('saved-chassis').addEventListener('change', event => {
-  if (!event.target.value) return;
-  $('chassis').value = event.target.value;
-  event.target.value = '';
-  $('search').requestSubmit();
+  const select = event.currentTarget;
+  const chassis = select.value;
+  if (!chassis) return;
+  select.blur();
+  select.value = '';
+  $('chassis').value = chassis;
+  findChassis(chassis, {fromSavedVehicle:true});
 });
 $('edit-saved-vehicle').addEventListener('click', () => {
   const form = $('save-vehicle');
@@ -175,6 +179,7 @@ accessSavedVehicles().then(entries => {
 
 function resetDiagram() {
   diagramRun++; partsRun++;
+  clearTimeout(savedCatalogueScroll);
   clearTimeout(slideTimer);
   slideTimer = undefined;
   swipe = undefined;
@@ -193,7 +198,7 @@ function resetDiagram() {
   $('overlays').replaceChildren();
 }
 
-function showVehicle() {
+function showVehicle({fromSavedVehicle = false} = {}) {
   browsePositions.clear();
   categoryTileName = undefined;
   subgroupPosition = undefined;
@@ -203,7 +208,7 @@ function showVehicle() {
   $('workspace').hidden = !v.routes.length;
   $('status').textContent = v.routes.length ? ''
     : v.catalogue ? 'No diagram routes matched the experimental browse rules.' : 'A unique catalogue could not be selected for this vehicle.';
-  showCategories();
+  showCategories({fromSavedVehicle});
 }
 
 const thumbnailObserver = new IntersectionObserver(entries => {
@@ -250,7 +255,7 @@ function addTile(label, detail, indices, open) {
 
 const subgroupKey = route => route.group + '-' + route.subgroup;
 
-function showCategories() {
+function showCategories({fromSavedVehicle = false} = {}) {
   resetDiagram();
   centerOnOpen = false;
   $('diagram-viewer').closest('.drawing').style.removeProperty('--center-room');
@@ -275,7 +280,15 @@ function showCategories() {
     });
     tile.dataset.category = name;
   }
-  positionBrowseTiles(browsePositions.get(null));
+  if (!fromSavedVehicle) {
+    positionBrowseTiles(browsePositions.get(null));
+  } else if (indices.length) {
+    const run = diagramRun;
+    // The iPhone picker may restore the field's scroll as it dismisses.
+    savedCatalogueScroll = setTimeout(() => {
+      if (run === diagramRun && !category) positionBrowseTiles(null, {focus:false});
+    }, 350);
+  }
 }
 
 function focusHeading(id) {
@@ -312,13 +325,13 @@ function showSubgroups(name, indices) {
   positionBrowseTiles(browsePositions.get(name));
 }
 
-function positionBrowseTiles(saved) {
+function positionBrowseTiles(saved, {focus = !saved} = {}) {
   const grid = $('browse-tiles');
   const tiles = grid.children;
   const start = (tiles[1] ?? tiles[0])?.getBoundingClientRect();
   const end = (tiles[2] ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
   if (!start || !end) return;
-  if (!saved) $('browse-title').focus({preventScroll:true});
+  if (focus) $('browse-title').focus({preventScroll:true});
   const height = window.visualViewport?.height ?? window.innerHeight;
   const center = (Math.min(start.top, end.top) + Math.max(start.bottom, end.bottom)) / 2;
   const centered = {left:window.scrollX, top:window.scrollY + center - height / 2};
@@ -598,7 +611,10 @@ async function showParts(pnc) {
   }
 }
 
-$('vehicle').addEventListener('change', showVehicle);
+$('vehicle').addEventListener('change', () => showVehicle());
+for (const event of ['pointerdown', 'wheel', 'keydown']) {
+  document.addEventListener(event, () => clearTimeout(savedCatalogueScroll), {passive:true});
+}
 function backToCategories() {
   if (!category) return;
   browsePositions.set(category, pagePosition());
@@ -657,8 +673,12 @@ $('parts-dialog').addEventListener('close', () => {
   partsPosition = undefined;
 });
 $('callout').addEventListener('change', event => showParts(event.target.value));
-$('search').addEventListener('submit', async event => {
+$('search').addEventListener('submit', event => {
   event.preventDefault();
+  findChassis($('chassis').value.trim());
+});
+
+async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
   const run = ++searchRun;
   closeVehicleEditor();
   resetDiagram();
@@ -666,7 +686,7 @@ $('search').addEventListener('submit', async event => {
   $('vehicle-panel').hidden = $('workspace').hidden = true;
   $('status').textContent = 'Searching for chassis…';
   try {
-    const result = await get('/api/browse', { chassis: $('chassis').value.trim() });
+    const result = await get('/api/browse', {chassis});
     if (run !== searchRun) return;
     data = result;
     if (!data.vehicles.length) {
@@ -677,8 +697,8 @@ $('search').addEventListener('submit', async event => {
     $('vehicle-panel').hidden = false;
     $('vehicle-choice').hidden = data.vehicles.length < 2;
     updateSaveButton();
-    showVehicle();
+    showVehicle({fromSavedVehicle});
   } catch (error) {
     if (run === searchRun) $('status').textContent = error.message;
   }
-});
+}
