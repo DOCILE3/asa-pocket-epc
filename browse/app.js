@@ -6,6 +6,16 @@ let data, vehicleIndex = 0, routeIndex, activeDiagram;
 let searchRun = 0, diagramRun = 0, partsRun = 0;
 let series = [], page = 0, returnTile, swipe, slideTimer;
 const adjacent = new Map();
+const browsePositions = new Map();
+let category, categoryTileName, subgroupPosition, partsPosition;
+
+function pagePosition() {
+  return { left:window.scrollX, top:window.scrollY };
+}
+
+function restorePage(position) {
+  if (position) window.scrollTo({ ...position, behavior:'instant' });
+}
 const categoryNames = new Map([
   ['Engine', '11 12 13 14 15 16'],
   ['PwrTrain', '21 22 23 24 25 26 27 31 33 34 35 37'],
@@ -171,6 +181,7 @@ function resetDiagram() {
   $('diagram-viewer').classList.remove('sliding');
   positionSlide(0);
   routeIndex = undefined; activeDiagram = undefined;
+  $('diagram-viewer').closest('.drawing').style.minHeight = '';
   for (const id of ['diagram-viewer', 'callout', 'callout-label']) $(id).hidden = true;
   $('parts-dialog').close();
   adjacent.clear();
@@ -183,6 +194,9 @@ function resetDiagram() {
 }
 
 function showVehicle() {
+  browsePositions.clear();
+  categoryTileName = undefined;
+  subgroupPosition = undefined;
   vehicleIndex = Number($('vehicle').value);
   const v = data.vehicles[vehicleIndex];
   $('summary').textContent = [v.model, v.specification.classification, v.catalogue, 'Disc ' + v.disc].filter(Boolean).join(' · ');
@@ -230,6 +244,7 @@ function addTile(label, detail, indices, open) {
   button.append(preview, node('strong', label), node('small', detail));
   button.addEventListener('click', () => open(button));
   $('browse-tiles').append(button);
+  return button;
 }
 
 const subgroupKey = route => route.group + '-' + route.subgroup;
@@ -237,6 +252,7 @@ const subgroupKey = route => route.group + '-' + route.subgroup;
 function showCategories() {
   resetDiagram();
   clearTiles();
+  category = undefined;
   $('workspace').querySelector('.browse').hidden = false;
   $('workspace').querySelector('.drawing').hidden = true;
   $('back-to-categories').hidden = true;
@@ -249,7 +265,12 @@ function showCategories() {
     if (!categories.has(name)) continue;
     const members = categories.get(name);
     const count = groupRoutes(members, subgroupKey).size;
-    addTile(name, count + (count === 1 ? ' subgroup' : ' subgroups'), members, () => showSubgroups(name, members));
+    const tile = addTile(name, count + (count === 1 ? ' subgroup' : ' subgroups'), members, () => {
+      browsePositions.set(null, pagePosition());
+      categoryTileName = name;
+      showSubgroups(name, members);
+    });
+    tile.dataset.category = name;
   }
 }
 
@@ -259,6 +280,7 @@ function focusHeading(id) {
 }
 
 function showSubgroups(name, indices) {
+  category = name;
   clearTiles();
   $('back-to-categories').hidden = false;
   $('browse-title').textContent = name;
@@ -273,6 +295,7 @@ function showSubgroups(name, indices) {
       count ? count + (count === 1 ? ' illustration' : ' illustrations') : 'Images unavailable', members, button => {
         if (!count) return;
         returnTile = button;
+        subgroupPosition = pagePosition();
         series = available;
         $('workspace').querySelector('.browse').hidden = true;
         $('workspace').querySelector('.drawing').hidden = false;
@@ -281,7 +304,12 @@ function showSubgroups(name, indices) {
       });
     $('browse-tiles').lastElementChild.disabled = !count;
   }
-  focusHeading('browse-title');
+  if (browsePositions.has(name)) {
+    $('browse-title').focus({preventScroll:true});
+    restorePage(browsePositions.get(name));
+  } else {
+    focusHeading('browse-title');
+  }
 }
 
 function routeParams(index = routeIndex) {
@@ -310,12 +338,18 @@ function loadAdjacent(run) {
   }
 }
 
-async function showDiagram(nextPage) {
+async function showDiagram(nextPage, position) {
   const index = series[nextPage];
   const cached = adjacent.get(index);
   const src = cached?.img.dataset.url;
+  const drawing = $('diagram-viewer').closest('.drawing');
+  const height = position && drawing.getBoundingClientRect().height;
   if (src) delete cached.img.dataset.url;
   resetDiagram();
+  if (height) {
+    drawing.style.minHeight = height + 'px';
+    restorePage(position);
+  }
   page = nextPage;
   const run = diagramRun;
   const route = routesForVehicle()[index];
@@ -363,6 +397,14 @@ async function showDiagram(nextPage) {
       (markers.length ? 'Select a highlighted callout or choose a PNC below.' : 'No recorded hotspots on this diagram.');
   } catch (error) {
     if (run === diagramRun) $('diagram-status').textContent = error.message;
+  } finally {
+    if (run === diagramRun && height) {
+      // Keep enough page height during loading to avoid clamping the scroll.
+      // If the user moved while the image loaded, keep their newer position.
+      const current = pagePosition();
+      drawing.style.minHeight = '';
+      restorePage(current);
+    }
   }
 }
 
@@ -371,7 +413,8 @@ function backToSubgroups() {
   $('workspace').querySelector('.drawing').hidden = true;
   $('workspace').querySelector('.browse').hidden = false;
   returnTile?.focus({preventScroll:true});
-  returnTile?.scrollIntoView({block:'nearest'});
+  restorePage(subgroupPosition);
+  subgroupPosition = undefined;
 }
 
 function finishSlide(offset, action) {
@@ -392,9 +435,9 @@ function moveDiagram(step) {
   const next = page + step;
   if (slideTimer || next < 0 || next >= series.length) return;
   if (!$('diagram-viewer').hidden && adjacent.has(series[next])) {
-    finishSlide(-step * $('diagram-viewer').clientWidth, () => showDiagram(next));
+    finishSlide(-step * $('diagram-viewer').clientWidth, () => showDiagram(next, pagePosition()));
   } else {
-    showDiagram(next);
+    showDiagram(next, pagePosition());
   }
 }
 
@@ -492,7 +535,10 @@ async function showParts(pnc) {
   const run = ++partsRun;
   $('callout').value = pnc;
   for (const marker of $('overlays').children) marker.setAttribute('aria-pressed', String(marker.dataset.pnc === pnc));
-  if (!$('parts-dialog').open) $('parts-dialog').showModal();
+  if (!$('parts-dialog').open) {
+    partsPosition = { position:pagePosition(), diagramRun };
+    $('parts-dialog').showModal();
+  }
   $('parts').replaceChildren(node('p', 'Looking up PNC ' + pnc + '…'));
   try {
     const result = await get('/api/parts', { ...routeParams(), pnc });
@@ -503,11 +549,23 @@ async function showParts(pnc) {
 }
 
 $('vehicle').addEventListener('change', showVehicle);
-$('back-to-categories').addEventListener('click', () => { showCategories(); focusHeading('browse-title'); });
+$('back-to-categories').addEventListener('click', () => {
+  browsePositions.set(category, pagePosition());
+  showCategories();
+  const tile = [...$('browse-tiles').children].find(button => button.dataset.category === categoryTileName);
+  (tile ?? $('browse-title')).focus({preventScroll:true});
+  restorePage(browsePositions.get(null));
+});
 $('back-to-diagrams').addEventListener('click', backToSubgroups);
 $('previous-diagram').addEventListener('click', () => moveDiagram(-1));
 $('next-diagram').addEventListener('click', () => moveDiagram(1));
-$('parts-dialog').addEventListener('close', () => { partsRun++; $('callout').value = ''; });
+$('parts-dialog').addEventListener('close', () => {
+  if ($('parts-dialog').open) return;
+  partsRun++;
+  $('callout').value = '';
+  if (partsPosition?.diagramRun === diagramRun) restorePage(partsPosition.position);
+  partsPosition = undefined;
+});
 $('callout').addEventListener('change', event => showParts(event.target.value));
 $('search').addEventListener('submit', async event => {
   event.preventDefault();

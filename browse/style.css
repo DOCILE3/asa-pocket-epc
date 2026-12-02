@@ -26,6 +26,7 @@ button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 :focus-visible { outline:2px solid #ffc682; outline-offset:2px; }
 .workspace { min-width:0; }
 .browse,.drawing { padding:1rem; border:1px solid #363e49; border-radius:.7rem; background:#1a2027; }
+.drawing { overflow-anchor:none; }
 #callout { width:100%; margin-bottom:1rem; }
 #back-to-categories,#back-to-diagrams { margin-bottom:1rem; }
 .browse-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
