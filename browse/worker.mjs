@@ -4,6 +4,7 @@ import {useDatabase} from '../catalogue-import/resolver-db.mjs';
 import mainManifest from '../catalogue-import/manifest.mjs';
 import companionManifest from '../import/manifest.mjs';
 import {createCatalogue} from './catalogue.mjs';
+import {lookupReplacement} from '../catalogue-import/vendor/replacement_lookup_v0_09_9f.js';
 
 const specs=[
   {name:'catalogue',dir:'asa-v3-catalogue-import-v1',file:'catalogue.sqlite',
@@ -58,6 +59,60 @@ async function dispatch(request){
   if(!navigator.storage?.getDirectory || !navigator.locks?.request)throw Error('Required browser storage APIs are unavailable.');
   const [main,companion]=specs;
   // Importers take the same named locks. Always acquire them in this order.
+  if(request.path==='/api/find-part')return navigator.locks.request(main.dir,async()=>{
+    const root=await navigator.storage.getDirectory();
+    sqlite??=await init();
+    return withReader(root,main,async mainDb=>{
+      useDatabase(mainDb);
+      try {
+        const partNumber=String(request.params?.partNumber??'').trim().toUpperCase();
+        if(!/^[A-Z0-9]{1,17}$/.test(partNumber))throw Error('Enter an exact alphanumeric part number or PNC.');
+        const applicationSql=`SELECT cr.model_context,cr.catalogue,cr.pnc,d.text AS pnc_description,
+          cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc,COUNT(*) AS source_rows
+          FROM catalogue_record cr LEFT JOIN pnc pn ON pn.code=cr.pnc
+          LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
+          WHERE cr.part_number=?
+          GROUP BY cr.model_context,cr.catalogue,cr.pnc,d.text,cr.main_group,cr.sub_group,
+            cr.start_date,cr.end_date,cr.quantity,cr.opc
+          ORDER BY cr.model_context,cr.catalogue,cr.pnc,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc LIMIT 501`;
+        const partRows=mainDb.exec({sql:applicationSql,bind:[partNumber],rowMode:'object',returnValue:'resultRows'});
+        const catalogueIds=mainDb.exec({sql:'SELECT DISTINCT catalogue FROM catalogue_source ORDER BY catalogue',rowMode:'object',returnValue:'resultRows'});
+        const pncRows=[];
+        const pncSql=`SELECT cr.model_context,cr.catalogue,cr.pnc,d.text AS pnc_description,
+          cr.part_number,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc,COUNT(*) AS source_rows
+          FROM catalogue_record cr INDEXED BY cat_pnc LEFT JOIN pnc pn ON pn.code=cr.pnc
+          LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
+          WHERE cr.catalogue=? AND cr.pnc=?
+          GROUP BY cr.model_context,cr.catalogue,cr.pnc,d.text,cr.part_number,cr.main_group,
+            cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc
+          ORDER BY cr.model_context,cr.part_number,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc LIMIT 501`;
+        for(const {catalogue} of catalogueIds){
+          const rows=mainDb.exec({sql:pncSql,bind:[catalogue,partNumber],rowMode:'object',returnValue:'resultRows'});
+          pncRows.push(...rows);
+          if(pncRows.length>500)break;
+        }
+        const evidence=lookupReplacement('stored-catalogue',partNumber);
+        const primary=evidence.records[partNumber];
+        const rep=primary?.rep?.physical;
+        return {
+          partNumber,
+          found:partRows.length>0||pncRows.length>0||evidence.status!=='not_found',
+          partApplications:partRows.slice(0,500),
+          partApplicationsTruncated:partRows.length>500,
+          pncApplications:pncRows.slice(0,500),
+          pncApplicationsTruncated:pncRows.length>500,
+          partDetails:primary?.pbook?.descriptions??null,
+          replacement:evidence.pbook_immediate,
+          replacementTrace:evidence.pbook_trace,
+          relatedParts:[...(rep?.next??[]).map(item=>({...item,relation:'recorded next reference'})),
+            ...(rep?.previous??[]).map(item=>({...item,relation:'recorded previous reference'}))],
+          evidenceStatus:evidence.status,
+          confirmedFitment:false,
+          confirmedInterchangeability:false,
+        };
+      } finally { useDatabase(undefined); }
+    });
+  });
   return navigator.locks.request(main.dir,()=>navigator.locks.request(companion.dir,async()=>{
     const root=await navigator.storage.getDirectory();
     sqlite??=await init();

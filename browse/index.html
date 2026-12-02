@@ -73,9 +73,15 @@
   </section>
 </div>
 </section>
-<section id="panel-find-part" class="tab-panel placeholder-panel" role="tabpanel" aria-labelledby="tab-find-part" tabindex="0" hidden>
+<section id="panel-find-part" class="tab-panel" role="tabpanel" aria-labelledby="tab-find-part" tabindex="0" hidden>
   <h1>Find a part</h1>
-  <p>Part search will be added here next.</p>
+  <p>Search the imported ASA main catalogue by Mitsubishi part number or PNC.</p>
+  <form id="find-part-form">
+    <label for="find-part-number">Mitsubishi part number or PNC</label>
+    <div class="input-row"><input id="find-part-number" name="partNumber" maxlength="17" required placeholder="e.g. MR166160 or 32043R" spellcheck="false" autocomplete="off"><button>Find part</button></div>
+  </form>
+  <p id="find-part-status" role="status" aria-live="polite"></p>
+  <section id="find-part-results" aria-live="polite"></section>
 </section>
 <section id="panel-generic" class="tab-panel placeholder-panel" role="tabpanel" aria-labelledby="tab-generic" tabindex="0" hidden>
   <h1>Generic search</h1>
