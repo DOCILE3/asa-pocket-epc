@@ -92,11 +92,13 @@ function updateSaveButton() {
 
 function renderSavedVehicles() {
   const select = $('saved-chassis');
+  const selectedChassis = select.value;
   const sorted = [...savedVehicles].sort((a, b) => a.nickname.localeCompare(b.nickname));
   options(select, [
     ['', sorted.length ? `Choose a saved vehicle (${sorted.length}/${savedVehicleLimit})` : 'No saved vehicles yet'],
     ...sorted.map(({ chassis, nickname }) => [chassis, !nickname || nickname === chassis ? chassis : `${nickname} · ${chassis}`]),
   ]);
+  select.value = sorted.some(entry => entry.chassis === selectedChassis) ? selectedChassis : '';
   select.disabled = !sorted.length;
   updateSaveButton();
 }
@@ -141,7 +143,6 @@ $('saved-chassis').addEventListener('change', event => {
   const chassis = select.value;
   if (!chassis) return;
   select.blur();
-  select.value = '';
   $('chassis').value = chassis;
   findChassis(chassis, {fromSavedVehicle:true});
 });
@@ -680,6 +681,7 @@ $('search').addEventListener('submit', event => {
 
 async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
   const run = ++searchRun;
+  if (!fromSavedVehicle) $('saved-chassis').value = '';
   closeVehicleEditor();
   resetDiagram();
   clearTiles();
