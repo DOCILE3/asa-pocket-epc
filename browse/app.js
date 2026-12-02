@@ -44,6 +44,31 @@ function options(select, entries) {
   select.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
 }
 
+const searchTabs = [...document.querySelectorAll('[data-search-tab]')];
+function selectSearchTab(name, {focus = false} = {}) {
+  const selected = searchTabs.find(tab => tab.dataset.searchTab === name);
+  if (!selected) return;
+  for (const tab of searchTabs) {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+  if (focus) selected.focus();
+}
+for (const [index, tab] of searchTabs.entries()) {
+  tab.addEventListener('click', () => selectSearchTab(tab.dataset.searchTab));
+  tab.addEventListener('keydown', event => {
+    const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const target = event.key === 'Home' ? searchTabs[0]
+      : event.key === 'End' ? searchTabs.at(-1)
+      : offset ? searchTabs[(index + offset + searchTabs.length) % searchTabs.length] : null;
+    if (!target) return;
+    event.preventDefault();
+    selectSearchTab(target.dataset.searchTab, {focus:true});
+  });
+}
+
 // Use the V2.1 saved vehicle record so a Home Screen upgrade keeps the list.
 function accessSavedVehicles(change) {
   return new Promise((resolve, reject) => {
