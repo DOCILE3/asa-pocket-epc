@@ -105,6 +105,12 @@ export function createCatalogue(imageDb, history) {
     return png;
   }
 
+  function subgroupThumbnail(group, subgroup) {
+    if (!/^[A-Z0-9]{1,12}$/.test(group ?? '') || !/^[A-Z0-9]{1,12}$/.test(subgroup ?? ''))
+      throw inputError('Invalid subgroup code.');
+    return thumbnailQuery.get(group, subgroup)?.illustration_id ?? null;
+  }
+
   async function resolveParts(query) {
     const [browseResult] = routeFor(query);
     const pnc = query.get('pnc');
@@ -114,5 +120,5 @@ export function createCatalogue(imageDb, history) {
   }
 
 
-  return {browse,diagram,image,resolveParts};
+  return {browse,diagram,image,subgroupThumbnail,resolveParts};
 }
