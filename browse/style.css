@@ -26,7 +26,7 @@ button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 :focus-visible { outline:2px solid #ffc682; outline-offset:2px; }
 .workspace { min-width:0; }
 .browse,.drawing { padding:1rem; border:1px solid #363e49; border-radius:.7rem; background:#1a2027; }
-.drawing { overflow-anchor:none; }
+.drawing { overflow-anchor:none; padding-bottom:calc(1rem + var(--center-room, 0px)); touch-action:pan-y pinch-zoom; }
 #callout { width:100%; margin-bottom:1rem; }
 #back-to-categories,#back-to-diagrams { margin-bottom:1rem; }
 .browse-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
@@ -36,7 +36,7 @@ button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 .tile-preview img { display:block; width:100%; height:100%; object-fit:contain; }
 #diagram-navigation { align-items:center; }
 #diagram-viewer { position:relative; width:min(100%,70rem); margin:0 auto 1rem; overflow:hidden; background:#fff; touch-action:pan-y pinch-zoom; }
-#stage { position:relative; width:100%; transform:translateX(var(--slide,0px)); }
+#stage { position:relative; width:min(100%,var(--fit-width, 100%)); margin-inline:auto; transform:translateX(var(--slide,0px)); }
 .diagram-preview { position:absolute; top:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
 #preview-previous { left:-100%; transform:translateX(var(--slide,0px)); }
 #preview-next { left:100%; transform:translateX(var(--slide,0px)); }

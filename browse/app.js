@@ -7,7 +7,7 @@ let searchRun = 0, diagramRun = 0, partsRun = 0;
 let series = [], page = 0, returnTile, swipe, slideTimer;
 const adjacent = new Map();
 const browsePositions = new Map();
-let category, categoryTileName, subgroupPosition, partsPosition;
+let category, categoryTileName, subgroupPosition, partsPosition, centerOnOpen = false;
 
 function pagePosition() {
   return { left:window.scrollX, top:window.scrollY };
@@ -251,6 +251,8 @@ const subgroupKey = route => route.group + '-' + route.subgroup;
 
 function showCategories() {
   resetDiagram();
+  centerOnOpen = false;
+  $('diagram-viewer').closest('.drawing').style.removeProperty('--center-room');
   clearTiles();
   category = undefined;
   $('workspace').querySelector('.browse').hidden = false;
@@ -295,8 +297,9 @@ function showSubgroups(name, indices) {
       count ? count + (count === 1 ? ' illustration' : ' illustrations') : 'Images unavailable', members, button => {
         if (!count) return;
         returnTile = button;
-        subgroupPosition = pagePosition();
+        subgroupPosition = { ...pagePosition(), tileTop:button.getBoundingClientRect().top };
         series = available;
+        centerOnOpen = true;
         $('workspace').querySelector('.browse').hidden = true;
         $('workspace').querySelector('.drawing').hidden = false;
         showDiagram(0);
@@ -366,6 +369,7 @@ async function showDiagram(nextPage, position) {
     activeDiagram = diagram;
     $('diagram').width = diagram.width;
     $('diagram').height = diagram.height;
+    $('stage').style.setProperty('--fit-width', `calc(68svh * ${diagram.width / diagram.height})`);
     $('diagram').alt = 'Parts diagram ' + route.illustration;
     if (src) {
       $('diagram').dataset.url = src;
@@ -395,6 +399,19 @@ async function showDiagram(nextPage, position) {
     $('callout').hidden = $('callout-label').hidden = !allPncs.length;
     $('diagram-status').textContent = (diagram.recovered ? 'Recovered illustration preview · ' : '') +
       (markers.length ? 'Select a highlighted callout or choose a PNC below.' : 'No recorded hotspots on this diagram.');
+    if (centerOnOpen) {
+      centerOnOpen = false;
+      requestAnimationFrame(() => {
+        if (run !== diagramRun) return;
+        const frame = $('diagram-viewer');
+        const bounds = frame.getBoundingClientRect();
+        const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+        const preferredTop = window.scrollY + bounds.top + (bounds.height - visibleHeight) / 2;
+        const maxTop = document.documentElement.scrollHeight - window.innerHeight;
+        drawing.style.setProperty('--center-room', Math.max(0, Math.ceil(preferredTop - maxTop)) + 'px');
+        restorePage({left:window.scrollX, top:preferredTop});
+      });
+    }
   } catch (error) {
     if (run === diagramRun) $('diagram-status').textContent = error.message;
   } finally {
@@ -409,12 +426,29 @@ async function showDiagram(nextPage, position) {
 }
 
 function backToSubgroups() {
+  const tile = returnTile;
+  const position = subgroupPosition;
+  centerOnOpen = false;
   resetDiagram();
-  $('workspace').querySelector('.drawing').hidden = true;
+  const run = diagramRun;
+  const drawing = $('workspace').querySelector('.drawing');
+  drawing.hidden = true;
+  drawing.style.removeProperty('--center-room');
   $('workspace').querySelector('.browse').hidden = false;
-  returnTile?.focus({preventScroll:true});
-  restorePage(subgroupPosition);
   subgroupPosition = undefined;
+  if (!position) return;
+  const restoreTile = () => {
+    if (run !== diagramRun || !tile?.isConnected) return;
+    const top = window.scrollY + tile.getBoundingClientRect().top - position.tileTop;
+    restorePage({left:position.left, top});
+  };
+  restoreTile();
+  // Safari can finish native gesture scrolling after the view has changed.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (run !== diagramRun || !tile?.isConnected) return;
+    tile.focus({preventScroll:true});
+    restoreTile();
+  }));
 }
 
 function finishSlide(offset, action) {
@@ -442,7 +476,8 @@ function moveDiagram(step) {
 }
 
 const viewer = $('diagram-viewer');
-viewer.addEventListener('touchstart', event => {
+const drawingPanel = viewer.closest('.drawing');
+drawingPanel.addEventListener('touchstart', event => {
   if (slideTimer) return;
   if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.01) {
     swipe = undefined;
@@ -450,13 +485,14 @@ viewer.addEventListener('touchstart', event => {
     return;
   }
   const {clientX:x, clientY:y} = event.touches[0];
-  swipe = {x, y, dx:0, horizontal:false};
+  swipe = {x, y, dx:0, horizontal:false, onImage:viewer.contains(event.target)};
 }, {passive:true});
-viewer.addEventListener('touchmove', event => {
+drawingPanel.addEventListener('touchmove', event => {
   if (!swipe || event.touches.length !== 1) return;
   const point = event.touches[0];
   const dx = point.clientX - swipe.x;
   const dy = point.clientY - swipe.y;
+  if (!swipe.onImage && dx < 0) { swipe = undefined; return; }
   if (!swipe.horizontal) {
     if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = undefined; return; }
     if (Math.abs(dx) <= 10) return;
@@ -466,19 +502,20 @@ viewer.addEventListener('touchmove', event => {
   swipe.dx = dx;
   const width = viewer.clientWidth;
   const next = page + (dx > 0 ? -1 : 1);
-  positionSlide(adjacent.has(series[next]) ? Math.max(-width, Math.min(width, dx)) : dx * 0.22);
+  if (swipe.onImage) positionSlide(adjacent.has(series[next]) ? Math.max(-width, Math.min(width, dx)) : dx * 0.22);
 }, {passive:false});
-viewer.addEventListener('touchend', () => {
+drawingPanel.addEventListener('touchend', event => {
   const gesture = swipe;
   swipe = undefined;
   if (!gesture?.horizontal) return;
-  if (Math.abs(gesture.dx) < Math.min(64, viewer.clientWidth / 5)) { finishSlide(0); return; }
-  if (gesture.dx > 0 && page === 0) { finishSlide(0, backToSubgroups); return; }
+  if (Math.abs(gesture.dx) < Math.min(64, drawingPanel.clientWidth / 5)) { finishSlide(0); return; }
+  if (event.cancelable) event.preventDefault();
+  if (gesture.dx > 0 && (page === 0 || !gesture.onImage)) { backToSubgroups(); return; }
   const next = page + (gesture.dx > 0 ? -1 : 1);
   if (next < 0 || next >= series.length) { finishSlide(0); return; }
   moveDiagram(next - page);
-});
-viewer.addEventListener('touchcancel', () => {
+}, {passive:false});
+drawingPanel.addEventListener('touchcancel', () => {
   swipe = undefined;
   positionSlide(0);
 });
