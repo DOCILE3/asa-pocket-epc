@@ -13,8 +13,13 @@
 <body>
 <header><div class="brand"><span>ASA</span> Pocket EPC</div><span class="mode">V3.0 RC1</span></header>
 <main>
-<section class="search">
-  <h1>Find a chassis</h1>
+<nav class="search-tabs" role="tablist" aria-label="Search type">
+  <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">Vehicles</button>
+  <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find a part</button>
+  <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic search</button>
+</nav>
+<section id="panel-vehicles" class="search tab-panel" role="tabpanel" aria-labelledby="tab-vehicles" tabindex="0">
+  <h1>Vehicles</h1>
   <p id="catalogue-storage" role="status">Checking installed databases…</p>
   <p id="storage-links" hidden><a href="../catalogue-import/">Main catalogue</a> · <a href="../import/">Illustration companion</a></p>
   <p id="offline-shell" role="status"></p>
@@ -28,7 +33,6 @@
     <div class="input-row"><input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off"><button>Find chassis</button></div>
   </form>
   <p id="status" role="status"></p>
-</section>
 <section id="vehicle-panel" hidden>
   <div id="vehicle-choice" hidden><label for="vehicle">Vehicle record</label><select id="vehicle"></select></div>
   <p id="summary"></p>
@@ -68,6 +72,15 @@
     <select id="callout" hidden></select>
   </section>
 </div>
+</section>
+<section id="panel-find-part" class="tab-panel placeholder-panel" role="tabpanel" aria-labelledby="tab-find-part" tabindex="0" hidden>
+  <h1>Find a part</h1>
+  <p>Part search will be added here next.</p>
+</section>
+<section id="panel-generic" class="tab-panel placeholder-panel" role="tabpanel" aria-labelledby="tab-generic" tabindex="0" hidden>
+  <h1>Generic search</h1>
+  <p>Generic search will be added here next.</p>
+</section>
 <dialog id="parts-dialog" aria-label="Parts candidates">
   <form method="dialog"><button aria-label="Close parts">Close</button></form>
   <section id="parts" aria-live="polite"></section>

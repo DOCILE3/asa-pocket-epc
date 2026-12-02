@@ -16,6 +16,13 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 .saved-vehicles { margin:0 0 1rem; }
 .saved-vehicles select { width:min(22rem,100%); }
 .saved-vehicles p:empty { display:none; }
+.search-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; margin:0 0 1rem; padding:.2rem; border:1px solid #363e49; border-radius:.8rem; background:#1a2027; }
+.search-tab { min-width:0; border-color:transparent; background:transparent; font-size:.9rem; font-weight:650; white-space:nowrap; }
+.search-tab[aria-selected="true"] { border-color:#ed0012; background:#303b45; color:#f4f7fa; }
+.tab-panel { min-width:0; padding:1rem; border:1px solid #363e49; border-radius:.8rem; background:#1a2027; }
+.tab-panel h1 { font-size:1.35rem; margin:0 0 1rem; }
+.placeholder-panel { min-height:15rem; }
+.placeholder-panel p { color:#bac4cf; }
 #save-vehicle { margin-top:.75rem; }
 #vehicle-name { text-transform:none; margin-bottom:.5rem; }
 #edit-saved-vehicle { margin-bottom:1rem; }
@@ -54,7 +61,7 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid #46515f; vertica
 #parts-dialog form { display:flex; justify-content:flex-end; margin-bottom:1rem; }
 footer { text-align:center; padding:1rem; }
 @media(min-width:800px){ .browse-tiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
-@media(max-width:680px){ header{padding:1rem;} }
+@media(max-width:680px){ header{padding:1rem;} .search-tab{padding-inline:.35rem;font-size:.8rem;} }
 
 
 a {color:#9cc9ff;}
