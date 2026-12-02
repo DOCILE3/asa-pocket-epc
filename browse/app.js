@@ -219,7 +219,7 @@ const thumbnailObserver = new IntersectionObserver(entries => {
 
 function clearTiles() {
   returnTile = undefined;
-  $('browse-tiles').closest('.browse').style.removeProperty('--subgroup-room');
+  $('browse-tiles').closest('.browse').style.removeProperty('--browse-room');
   for (const img of $('browse-tiles').querySelectorAll('img')) {
     thumbnailObserver.unobserve(img.parentElement);
     releaseImage(img);
@@ -259,7 +259,7 @@ function showCategories() {
   $('workspace').querySelector('.browse').hidden = false;
   $('workspace').querySelector('.drawing').hidden = true;
   $('back-to-categories').hidden = true;
-  $('browse-title').textContent = 'Browse catalogue';
+  $('browse-title').textContent = 'Browse Catalogue';
   $('browse-model').textContent = data.vehicles[vehicleIndex].model;
   const indices = routesForVehicle().map((_, index) => index);
   const categories = groupRoutes(indices, route =>
@@ -275,6 +275,7 @@ function showCategories() {
     });
     tile.dataset.category = name;
   }
+  positionBrowseTiles(browsePositions.get(null));
 }
 
 function focusHeading(id) {
@@ -308,18 +309,23 @@ function showSubgroups(name, indices) {
       });
     $('browse-tiles').lastElementChild.disabled = !count;
   }
-  const tiles = $('browse-tiles').children;
+  positionBrowseTiles(browsePositions.get(name));
+}
+
+function positionBrowseTiles(saved) {
+  const grid = $('browse-tiles');
+  const tiles = grid.children;
   const start = (tiles[1] ?? tiles[0])?.getBoundingClientRect();
   const end = (tiles[2] ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
-  $('browse-title').focus({preventScroll:true});
   if (!start || !end) return;
+  if (!saved) $('browse-title').focus({preventScroll:true});
   const height = window.visualViewport?.height ?? window.innerHeight;
   const center = (Math.min(start.top, end.top) + Math.max(start.bottom, end.bottom)) / 2;
   const centered = {left:window.scrollX, top:window.scrollY + center - height / 2};
   const maxTop = document.documentElement.scrollHeight - window.innerHeight;
   const extra = Math.max(0, Math.ceil(centered.top - maxTop));
-  $('browse-tiles').closest('.browse').style.setProperty('--subgroup-room', extra + 'px');
-  restorePage(browsePositions.get(name) ?? centered);
+  grid.closest('.browse').style.setProperty('--browse-room', extra + 'px');
+  restorePage(saved ?? centered);
 }
 
 function routeParams(index = routeIndex) {
