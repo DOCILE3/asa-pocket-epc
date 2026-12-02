@@ -18,6 +18,11 @@
   <p id="catalogue-storage" role="status">Checking installed databases…</p>
   <p id="storage-links" hidden><a href="../catalogue-import/">Main catalogue</a> · <a href="../import/">Illustration companion</a></p>
   <p id="offline-shell" role="status"></p>
+  <div id="saved-vehicles" class="saved-vehicles">
+    <label for="saved-chassis">Saved vehicles</label>
+    <select id="saved-chassis" disabled><option value="">Loading saved vehicles…</option></select>
+    <p id="saved-status" role="status"></p>
+  </div>
   <form id="search">
     <label for="chassis">Chassis number</label>
     <div class="input-row"><input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off"><button>Find chassis</button></div>
@@ -27,6 +32,16 @@
 <section id="vehicle-panel" hidden>
   <div id="vehicle-choice" hidden><label for="vehicle">Vehicle record</label><select id="vehicle"></select></div>
   <p id="summary"></p>
+  <button id="edit-saved-vehicle" type="button" aria-controls="save-vehicle" aria-expanded="false" hidden>Save vehicle</button>
+  <form id="save-vehicle" class="saved-vehicles" hidden>
+    <label for="vehicle-name">Vehicle name</label>
+    <input id="vehicle-name" maxlength="80" autocomplete="off">
+    <div class="input-row">
+      <button type="submit">Save</button>
+      <button id="cancel-save-vehicle" type="button">Cancel</button>
+      <button id="remove-saved-vehicle" type="button" hidden>Remove saved vehicle</button>
+    </div>
+  </form>
 </section>
 <div class="workspace" id="workspace" hidden>
   <section class="browse" aria-label="Browse catalogue">

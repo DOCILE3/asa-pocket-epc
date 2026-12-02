@@ -13,6 +13,13 @@ label { display:block; margin:0 0 .4rem; font-weight:650; }
 input,select,button { font:inherit; color:inherit; padding:.66rem .8rem; border-radius:.45rem; border:1px solid #566474; background:#14191f; }
 input { width:min(22rem,100%); text-transform:uppercase; }
 .input-row { display:flex; flex-wrap:wrap; gap:.5rem; }
+.saved-vehicles { margin:0 0 1rem; }
+.saved-vehicles select { width:min(22rem,100%); }
+.saved-vehicles p:empty { display:none; }
+#save-vehicle { margin-top:.75rem; }
+#vehicle-name { text-transform:none; margin-bottom:.5rem; }
+#edit-saved-vehicle { margin-bottom:1rem; }
+button:disabled { cursor:default; opacity:.65; }
 button { cursor:pointer; }
 form button { background:#ba242b; border-color:#dc464c; font-weight:700; }
 button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
