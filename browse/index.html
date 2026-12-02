@@ -45,21 +45,33 @@
 </section>
 <div class="workspace" id="workspace" hidden>
   <section class="browse" aria-label="Browse catalogue">
-    <h2>Browse</h2>
-    <label for="group">Group</label><select id="group"></select>
-    <label for="subgroup">Subgroup</label><select id="subgroup"></select>
-    <img id="thumbnail" alt="Subgroup thumbnail" hidden>
-    <div id="routes" class="routes"></div>
+    <button id="back-to-categories" type="button" hidden>‹ Back to categories</button>
+    <h2 id="browse-title" tabindex="-1">Browse catalogue</h2>
+    <p id="browse-model"></p>
+    <div id="browse-tiles" class="browse-tiles"></div>
   </section>
-  <section class="drawing">
-    <h2 id="diagram-title">Diagram</h2>
+  <section class="drawing" hidden>
+    <button id="back-to-diagrams" type="button">‹ Back to subgroups</button>
+    <h2 id="diagram-title" tabindex="-1">Diagram</h2>
+    <div id="diagram-navigation" class="input-row" aria-label="Diagram navigation">
+      <button id="previous-diagram" type="button">Previous</button>
+      <output id="diagram-count" aria-live="polite"></output>
+      <button id="next-diagram" type="button">Next</button>
+    </div>
     <p id="diagram-status" role="status">Select a diagram to begin.</p>
-    <div id="stage" hidden><img id="diagram" alt=""><div id="overlays"></div></div>
+    <div id="diagram-viewer" hidden>
+      <div id="stage"><img id="diagram" alt=""><div id="overlays"></div></div>
+      <img id="preview-previous" class="diagram-preview" alt="" aria-hidden="true" hidden>
+      <img id="preview-next" class="diagram-preview" alt="" aria-hidden="true" hidden>
+    </div>
     <label id="callout-label" for="callout" hidden>Choose a PNC</label>
     <select id="callout" hidden></select>
-    <section id="parts" aria-live="polite" hidden></section>
   </section>
 </div>
+<dialog id="parts-dialog" aria-label="Parts candidates">
+  <form method="dialog"><button aria-label="Close parts">Close</button></form>
+  <section id="parts" aria-live="polite"></section>
+</dialog>
 </main>
 <footer>Experimental candidate results. Verify fitment before ordering.</footer>
 </body>
