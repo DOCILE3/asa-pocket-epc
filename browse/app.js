@@ -724,7 +724,6 @@ $('clear-chassis').addEventListener('click', () => {
   $('summary').textContent = '';
   $('status').textContent = '';
   $('saved-status').textContent = '';
-  
 });
 
 async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
@@ -752,3 +751,79 @@ async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
     if (run === searchRun) $('status').textContent = error.message;
   }
 }
+
+let partSearchRun = 0;
+function renderPartSearch(result) {
+  const section = $('find-part-results');
+  section.replaceChildren();
+  if (!result.found) {
+    $('find-part-status').textContent = `No exact part-number or PNC records found for ${result.partNumber}.`;
+    return;
+  }
+  const models = new Set([...result.partApplications, ...result.pncApplications].map(row => row.model_context).filter(Boolean));
+  $('find-part-status').textContent = `Catalogue evidence found for ${result.partNumber}${models.size ? ` · ${models.size}${result.pncApplicationsTruncated || result.partApplicationsTruncated ? '+' : ''} models shown` : ''}.`;
+  const descriptions = result.partDetails ?? {};
+  for (const [key, label] of [['part_spec', 'Part specification'], ['remarks', 'Remarks'], ['color', 'Colour']]) {
+    const value = descriptions[key]?.text;
+    if (!value) continue;
+    const row = node('p', `${label}: ${value}`);
+    section.append(row);
+  }
+  if (result.replacement) section.append(node('p', `Stored replacement reference: ${result.replacement}`));
+  if (result.replacementTrace?.path?.length > 1) {
+    section.append(node('p', `Recorded replacement path: ${result.replacementTrace.path.join(' → ')} (${result.replacementTrace.status.replaceAll('_', ' ')})`));
+  }
+  if (result.relatedParts.length) {
+    section.append(node('h2', 'Related part records'));
+    const list = document.createElement('ul');
+    for (const item of result.relatedParts) {
+      list.append(node('li', `${item.part_number ?? 'Unknown number'} · ${item.relation}`));
+    }
+    section.append(list);
+  }
+  const addApplications = (heading, rows, truncated, includePart) => {
+    if (!rows.length) return;
+    section.append(node('h2', heading));
+    const wrap = node('div', '');
+    wrap.className = 'table-wrap';
+    const table = document.createElement('table');
+    const labels = includePart
+      ? ['Part number', 'Model', 'PNC', 'Group', 'Subgroup', 'Start · end', 'Qty', 'Option']
+      : ['Model', 'PNC', 'Group', 'Subgroup', 'Start · end', 'Qty', 'Option'];
+    const header = table.createTHead().insertRow();
+    for (const label of labels) header.append(node('th', label));
+    const body = table.createTBody();
+    for (const row of rows) {
+      const tr = body.insertRow();
+      const values = [
+        ...(includePart ? [row.part_number ?? '—'] : []),
+        row.model_context ?? '—',
+        [row.pnc ?? '—', row.pnc_description].filter(Boolean).join(' · '),
+        row.main_group ?? '—', row.sub_group ?? '—',
+        [row.start_date ?? '—', row.end_date ?? '—'].join(' · '),
+        row.quantity ?? '—', row.opc ?? '—',
+      ];
+      for (const value of values) tr.insertCell().textContent = String(value);
+    }
+    wrap.append(table);
+    section.append(wrap);
+    if (truncated) section.append(node('p', 'Showing the first 500 catalogue entries. Narrow the search to see fewer results.'));
+  };
+  addApplications(`Catalogue entries using part number ${result.partNumber}`, result.partApplications, result.partApplicationsTruncated, false);
+  addApplications(`Catalogue entries for PNC ${result.partNumber}`, result.pncApplications, result.pncApplicationsTruncated, true);
+  section.append(node('p', 'These are catalogue records from the chassis data pack. They are not chassis-specific fitment confirmation; stored replacement references do not prove interchangeability.'));
+}
+
+$('find-part-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const run = ++partSearchRun;
+  const partNumber = $('find-part-number').value.trim();
+  $('find-part-status').textContent = 'Searching the imported chassis catalogue by part number and PNC…';
+  $('find-part-results').replaceChildren();
+  try {
+    const result = await get('/api/find-part', {partNumber});
+    if (run === partSearchRun) renderPartSearch(result);
+  } catch (error) {
+    if (run === partSearchRun) $('find-part-status').textContent = error.message;
+  }
+});
