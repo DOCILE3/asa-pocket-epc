@@ -724,7 +724,7 @@ $('clear-chassis').addEventListener('click', () => {
   $('summary').textContent = '';
   $('status').textContent = '';
   $('saved-status').textContent = '';
-  $('chassis').focus();
+  
 });
 
 async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
