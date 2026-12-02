@@ -219,6 +219,7 @@ const thumbnailObserver = new IntersectionObserver(entries => {
 
 function clearTiles() {
   returnTile = undefined;
+  $('browse-tiles').closest('.browse').style.removeProperty('--subgroup-room');
   for (const img of $('browse-tiles').querySelectorAll('img')) {
     thumbnailObserver.unobserve(img.parentElement);
     releaseImage(img);
@@ -307,12 +308,18 @@ function showSubgroups(name, indices) {
       });
     $('browse-tiles').lastElementChild.disabled = !count;
   }
-  if (browsePositions.has(name)) {
-    $('browse-title').focus({preventScroll:true});
-    restorePage(browsePositions.get(name));
-  } else {
-    focusHeading('browse-title');
-  }
+  const tiles = $('browse-tiles').children;
+  const start = (tiles[1] ?? tiles[0])?.getBoundingClientRect();
+  const end = (tiles[2] ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
+  $('browse-title').focus({preventScroll:true});
+  if (!start || !end) return;
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  const center = (Math.min(start.top, end.top) + Math.max(start.bottom, end.bottom)) / 2;
+  const centered = {left:window.scrollX, top:window.scrollY + center - height / 2};
+  const maxTop = document.documentElement.scrollHeight - window.innerHeight;
+  const extra = Math.max(0, Math.ceil(centered.top - maxTop));
+  $('browse-tiles').closest('.browse').style.setProperty('--subgroup-room', extra + 'px');
+  restorePage(browsePositions.get(name) ?? centered);
 }
 
 function routeParams(index = routeIndex) {
@@ -586,13 +593,53 @@ async function showParts(pnc) {
 }
 
 $('vehicle').addEventListener('change', showVehicle);
-$('back-to-categories').addEventListener('click', () => {
+function backToCategories() {
+  if (!category) return;
   browsePositions.set(category, pagePosition());
+  const position = browsePositions.get(null);
   showCategories();
+  const run = diagramRun;
   const tile = [...$('browse-tiles').children].find(button => button.dataset.category === categoryTileName);
-  (tile ?? $('browse-title')).focus({preventScroll:true});
-  restorePage(browsePositions.get(null));
-});
+  restorePage(position);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (run !== diagramRun || category) return;
+    (tile ?? $('browse-title')).focus({preventScroll:true});
+    restorePage(position);
+  }));
+}
+
+const browsePanel = $('browse-tiles').closest('.browse');
+let categorySwipe;
+browsePanel.addEventListener('touchstart', event => {
+  categorySwipe = undefined;
+  if (!category || event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.01) return;
+  const {clientX, clientY} = event.touches[0];
+  categorySwipe = {x:clientX, y:clientY, horizontal:false};
+}, {passive:true});
+browsePanel.addEventListener('touchmove', event => {
+  if (!categorySwipe || event.touches.length !== 1) return;
+  const dx = event.touches[0].clientX - categorySwipe.x;
+  const dy = Math.abs(event.touches[0].clientY - categorySwipe.y);
+  if (!categorySwipe.horizontal) {
+    if (dx < -10 || (dy > 10 && dy >= dx)) { categorySwipe = undefined; return; }
+    if (dx <= 10 || dx < dy * 1.35) return;
+    categorySwipe.horizontal = true;
+  }
+  if (event.cancelable) event.preventDefault();
+}, {passive:false});
+browsePanel.addEventListener('touchend', event => {
+  const gesture = categorySwipe;
+  categorySwipe = undefined;
+  if (!gesture?.horizontal || event.touches.length) return;
+  const dx = event.changedTouches[0].clientX - gesture.x;
+  const dy = Math.abs(event.changedTouches[0].clientY - gesture.y);
+  if (dx < 64 || dx < dy * 1.35) return;
+  if (event.cancelable) event.preventDefault();
+  backToCategories();
+}, {passive:false});
+browsePanel.addEventListener('touchcancel', () => { categorySwipe = undefined; });
+
+$('back-to-categories').addEventListener('click', backToCategories);
 $('back-to-diagrams').addEventListener('click', backToSubgroups);
 $('previous-diagram').addEventListener('click', () => moveDiagram(-1));
 $('next-diagram').addEventListener('click', () => moveDiagram(1));
