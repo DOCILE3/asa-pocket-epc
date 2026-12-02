@@ -3,7 +3,29 @@ const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
 
 let data, vehicleIndex = 0, routeIndex, activeDiagram;
-let searchRun = 0, diagramRun = 0, partsRun = 0, thumbnailRun = 0;
+let searchRun = 0, diagramRun = 0, partsRun = 0;
+let series = [], page = 0, returnTile, swipe, slideTimer;
+const adjacent = new Map();
+const categoryNames = new Map([
+  ['Engine', '11 12 13 14 15 16'],
+  ['PwrTrain', '21 22 23 24 25 26 27 31 33 34 35 37'],
+  ['Body', '42 43 51 52 53 61 91'],
+  ['Electrical', '54 55'],
+]);
+
+function routesForVehicle() {
+  return data.vehicles[vehicleIndex].routes;
+}
+
+function groupRoutes(indices, keyFor) {
+  const groups = new Map();
+  for (const index of indices) {
+    const key = keyFor(routesForVehicle()[index]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(index);
+  }
+  return groups;
+}
 let savedVehicles = [], savedVehiclesReady = false, editingChassis;
 const savedVehicleLimit = 8;
 
@@ -143,78 +165,183 @@ accessSavedVehicles().then(entries => {
 
 function resetDiagram() {
   diagramRun++; partsRun++;
+  clearTimeout(slideTimer);
+  slideTimer = undefined;
+  swipe = undefined;
+  $('diagram-viewer').classList.remove('sliding');
+  positionSlide(0);
   routeIndex = undefined; activeDiagram = undefined;
-  for (const id of ['stage', 'parts', 'callout', 'callout-label']) $(id).hidden = true;
+  for (const id of ['diagram-viewer', 'callout', 'callout-label']) $(id).hidden = true;
+  $('parts-dialog').close();
+  adjacent.clear();
   releaseImage($('diagram'));
+  for (const id of ['preview-previous', 'preview-next']) {
+    $(id).hidden = true;
+    releaseImage($(id));
+  }
   $('overlays').replaceChildren();
-  $('diagram-title').textContent = 'Diagram';
-  $('diagram-status').textContent = 'Select a diagram to begin.';
 }
 
 function showVehicle() {
-  resetDiagram();
   vehicleIndex = Number($('vehicle').value);
   const v = data.vehicles[vehicleIndex];
   $('summary').textContent = [v.model, v.specification.classification, v.catalogue, 'Disc ' + v.disc].filter(Boolean).join(' · ');
   $('workspace').hidden = !v.routes.length;
   $('status').textContent = v.routes.length ? ''
     : v.catalogue ? 'No diagram routes matched the experimental browse rules.' : 'A unique catalogue could not be selected for this vehicle.';
-  const groups = new Map(v.routes.map(r => [r.group, [r.group, [r.group, r.groupName].filter(Boolean).join(' · ')]]));
-  options($('group'), [...groups.values()]);
-  showGroup();
+  showCategories();
 }
 
-function showGroup() {
-  const routes = data.vehicles[vehicleIndex].routes.filter(r => r.group === $('group').value);
-  const subgroups = new Map(routes.map(r => [r.subgroup, [r.subgroup, [r.subgroup, r.subgroupName].filter(Boolean).join(' · ')]]));
-  options($('subgroup'), [...subgroups.values()]);
-  showRoutes();
+const thumbnailObserver = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    thumbnailObserver.unobserve(target);
+    const img = target.querySelector('img');
+    loadImage(img, img.dataset.illustration, () => img.isConnected)
+      .then(() => { if (img.isConnected) img.hidden = false; })
+      .catch(() => {});
+  }
+});
+
+function clearTiles() {
+  returnTile = undefined;
+  for (const img of $('browse-tiles').querySelectorAll('img')) {
+    thumbnailObserver.unobserve(img.parentElement);
+    releaseImage(img);
+  }
+  $('browse-tiles').replaceChildren();
 }
 
-function showRoutes() {
+function addTile(label, detail, indices, open) {
+  const button = node('button', '');
+  button.type = 'button';
+  const thumbnail = indices.map(index => routesForVehicle()[index].thumbnail).find(Boolean);
+  const preview = node('span', '');
+  preview.className = 'tile-preview';
+  if (thumbnail) {
+    const img = node('img', '');
+    img.alt = '';
+    img.hidden = true;
+    img.dataset.illustration = thumbnail;
+    img.addEventListener('error', () => { img.hidden = true; });
+    preview.append(img);
+    thumbnailObserver.observe(preview);
+  }
+  button.append(preview, node('strong', label), node('small', detail));
+  button.addEventListener('click', () => open(button));
+  $('browse-tiles').append(button);
+}
+
+const subgroupKey = route => route.group + '-' + route.subgroup;
+
+function showCategories() {
   resetDiagram();
-  let thumbnail;
-  $('routes').replaceChildren();
-  data.vehicles[vehicleIndex].routes.forEach((route, index) => {
-    if (route.group !== $('group').value || route.subgroup !== $('subgroup').value) return;
-    thumbnail ??= route.thumbnail;
-    const button = node('button', route.illustration + (route.available ? '' : ' · Image unavailable'));
-    button.dataset.index = index;
-    button.disabled = !route.available;
-    button.addEventListener('click', () => showDiagram(index));
-    $('routes').append(button);
-  });
-  const run=++thumbnailRun;
-  const img=$('thumbnail');
-  img.hidden=true;
-  releaseImage(img);
-  if(thumbnail)loadImage(img,thumbnail,()=>run===thumbnailRun)
-    .then(()=>{if(run===thumbnailRun)img.hidden=false;})
-    .catch(()=>{if(run===thumbnailRun)img.hidden=true;});
+  clearTiles();
+  $('workspace').querySelector('.browse').hidden = false;
+  $('workspace').querySelector('.drawing').hidden = true;
+  $('back-to-categories').hidden = true;
+  $('browse-title').textContent = 'Browse catalogue';
+  $('browse-model').textContent = data.vehicles[vehicleIndex].model;
+  const indices = routesForVehicle().map((_, index) => index);
+  const categories = groupRoutes(indices, route =>
+    [...categoryNames].find(([, groups]) => groups.split(' ').includes(route.group))?.[0] ?? 'Other');
+  for (const name of [...categoryNames.keys(), 'Other']) {
+    if (!categories.has(name)) continue;
+    const members = categories.get(name);
+    const count = groupRoutes(members, subgroupKey).size;
+    addTile(name, count + (count === 1 ? ' subgroup' : ' subgroups'), members, () => showSubgroups(name, members));
+  }
+}
+
+function focusHeading(id) {
+  $(id).focus({preventScroll:true});
+  $(id).scrollIntoView({block:'start'});
+}
+
+function showSubgroups(name, indices) {
+  clearTiles();
+  $('back-to-categories').hidden = false;
+  $('browse-title').textContent = name;
+  const subgroups = groupRoutes(indices, subgroupKey);
+  for (const [code, members] of [...subgroups].sort(([a], [b]) => a.localeCompare(b))) {
+    const route = routesForVehicle()[members[0]];
+    const name = route.subgroupName || route.groupName;
+    const available = members.filter(index => routesForVehicle()[index].available)
+      .sort((a, b) => routesForVehicle()[a].illustration.localeCompare(routesForVehicle()[b].illustration));
+    const count = available.length;
+    addTile(name ? code + ' · ' + name : code,
+      count ? count + (count === 1 ? ' illustration' : ' illustrations') : 'Images unavailable', members, button => {
+        if (!count) return;
+        returnTile = button;
+        series = available;
+        $('workspace').querySelector('.browse').hidden = true;
+        $('workspace').querySelector('.drawing').hidden = false;
+        showDiagram(0);
+        focusHeading('diagram-title');
+      });
+    $('browse-tiles').lastElementChild.disabled = !count;
+  }
+  focusHeading('browse-title');
 }
 
 function routeParams(index = routeIndex) {
   return { chassis: data.chassis, vehicle: vehicleIndex, route: index };
 }
 
-async function showDiagram(index) {
+function positionSlide(offset) {
+  $('diagram-viewer').style.setProperty('--slide', offset + 'px');
+}
+
+function loadAdjacent(run) {
+  for (const [offset, id] of [[-1, 'preview-previous'], [1, 'preview-next']]) {
+    const index = series[page + offset];
+    if (index === undefined) continue;
+    const img = $(id);
+    const current = () => run === diagramRun;
+    get('/api/diagram', routeParams(index)).then(async diagram => {
+      if (!current()) return;
+      await loadImage(img, diagram.illustration_id, current);
+      if (!current()) return;
+      await img.decode();
+      if (!current()) return;
+      adjacent.set(index, {img, diagram});
+      img.hidden = false;
+    }).catch(() => {});
+  }
+}
+
+async function showDiagram(nextPage) {
+  const index = series[nextPage];
+  const cached = adjacent.get(index);
+  const src = cached?.img.dataset.url;
+  if (src) delete cached.img.dataset.url;
   resetDiagram();
+  page = nextPage;
   const run = diagramRun;
-  const route = data.vehicles[vehicleIndex].routes[index];
+  const route = routesForVehicle()[index];
   routeIndex = index;
   $('diagram-title').textContent = route.illustration;
+  $('diagram-navigation').hidden = series.length < 2;
+  $('diagram-count').textContent = `Diagram ${page + 1} of ${series.length}`;
+  $('previous-diagram').disabled = page === 0;
+  $('next-diagram').disabled = page === series.length - 1;
   $('diagram-status').textContent = 'Loading diagram…';
-  for (const button of $('routes').children) button.setAttribute('aria-pressed', String(Number(button.dataset.index) === index));
   try {
-    const diagram = await get('/api/diagram', routeParams(index));
+    const diagram = cached?.diagram ?? await get('/api/diagram', routeParams(index));
     if (run !== diagramRun) return;
     activeDiagram = diagram;
     $('diagram').width = diagram.width;
     $('diagram').height = diagram.height;
     $('diagram').alt = 'Parts diagram ' + route.illustration;
-    await loadImage($('diagram'),diagram.illustration_id,()=>run===diagramRun);
+    if (src) {
+      $('diagram').dataset.url = src;
+      $('diagram').src = src;
+    } else {
+      await loadImage($('diagram'),diagram.illustration_id,()=>run===diagramRun);
+    }
     if(run!==diagramRun)return;
-    $('stage').hidden = false;
+    $('diagram-viewer').hidden = false;
+    loadAdjacent(run);
     const markers = diagram.hotspots.map(h => {
       const button = node('button', '');
       button.type = 'button';
@@ -238,6 +365,80 @@ async function showDiagram(index) {
     if (run === diagramRun) $('diagram-status').textContent = error.message;
   }
 }
+
+function backToSubgroups() {
+  resetDiagram();
+  $('workspace').querySelector('.drawing').hidden = true;
+  $('workspace').querySelector('.browse').hidden = false;
+  returnTile?.focus({preventScroll:true});
+  returnTile?.scrollIntoView({block:'nearest'});
+}
+
+function finishSlide(offset, action) {
+  const viewer = $('diagram-viewer');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) { positionSlide(0); action?.(); return; }
+  viewer.classList.add('sliding');
+  positionSlide(offset);
+  slideTimer = setTimeout(() => {
+    slideTimer = undefined;
+    viewer.classList.remove('sliding');
+    positionSlide(0);
+    action?.();
+  }, 200);
+}
+
+function moveDiagram(step) {
+  const next = page + step;
+  if (slideTimer || next < 0 || next >= series.length) return;
+  if (!$('diagram-viewer').hidden && adjacent.has(series[next])) {
+    finishSlide(-step * $('diagram-viewer').clientWidth, () => showDiagram(next));
+  } else {
+    showDiagram(next);
+  }
+}
+
+const viewer = $('diagram-viewer');
+viewer.addEventListener('touchstart', event => {
+  if (slideTimer) return;
+  if (event.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.01) {
+    swipe = undefined;
+    positionSlide(0);
+    return;
+  }
+  const {clientX:x, clientY:y} = event.touches[0];
+  swipe = {x, y, dx:0, horizontal:false};
+}, {passive:true});
+viewer.addEventListener('touchmove', event => {
+  if (!swipe || event.touches.length !== 1) return;
+  const point = event.touches[0];
+  const dx = point.clientX - swipe.x;
+  const dy = point.clientY - swipe.y;
+  if (!swipe.horizontal) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = undefined; return; }
+    if (Math.abs(dx) <= 10) return;
+    swipe.horizontal = true;
+  }
+  if (event.cancelable) event.preventDefault();
+  swipe.dx = dx;
+  const width = viewer.clientWidth;
+  const next = page + (dx > 0 ? -1 : 1);
+  positionSlide(adjacent.has(series[next]) ? Math.max(-width, Math.min(width, dx)) : dx * 0.22);
+}, {passive:false});
+viewer.addEventListener('touchend', () => {
+  const gesture = swipe;
+  swipe = undefined;
+  if (!gesture?.horizontal) return;
+  if (Math.abs(gesture.dx) < Math.min(64, viewer.clientWidth / 5)) { finishSlide(0); return; }
+  if (gesture.dx > 0 && page === 0) { finishSlide(0, backToSubgroups); return; }
+  const next = page + (gesture.dx > 0 ? -1 : 1);
+  if (next < 0 || next >= series.length) { finishSlide(0); return; }
+  moveDiagram(next - page);
+});
+viewer.addEventListener('touchcancel', () => {
+  swipe = undefined;
+  positionSlide(0);
+});
 
 function renderParts(result) {
   const section = $('parts');
@@ -291,7 +492,7 @@ async function showParts(pnc) {
   const run = ++partsRun;
   $('callout').value = pnc;
   for (const marker of $('overlays').children) marker.setAttribute('aria-pressed', String(marker.dataset.pnc === pnc));
-  $('parts').hidden = false;
+  if (!$('parts-dialog').open) $('parts-dialog').showModal();
   $('parts').replaceChildren(node('p', 'Looking up PNC ' + pnc + '…'));
   try {
     const result = await get('/api/parts', { ...routeParams(), pnc });
@@ -302,16 +503,18 @@ async function showParts(pnc) {
 }
 
 $('vehicle').addEventListener('change', showVehicle);
-$('group').addEventListener('change', showGroup);
-$('subgroup').addEventListener('change', showRoutes);
+$('back-to-categories').addEventListener('click', () => { showCategories(); focusHeading('browse-title'); });
+$('back-to-diagrams').addEventListener('click', backToSubgroups);
+$('previous-diagram').addEventListener('click', () => moveDiagram(-1));
+$('next-diagram').addEventListener('click', () => moveDiagram(1));
+$('parts-dialog').addEventListener('close', () => { partsRun++; $('callout').value = ''; });
 $('callout').addEventListener('change', event => showParts(event.target.value));
 $('search').addEventListener('submit', async event => {
   event.preventDefault();
   const run = ++searchRun;
   closeVehicleEditor();
   resetDiagram();
-  thumbnailRun++;
-  releaseImage($('thumbnail'));
+  clearTiles();
   $('vehicle-panel').hidden = $('workspace').hidden = true;
   $('status').textContent = 'Searching for chassis…';
   try {
