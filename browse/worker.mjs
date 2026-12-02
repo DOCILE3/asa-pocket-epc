@@ -11,6 +11,7 @@ const specs=[
     signature:0x41534139,manifest:mainManifest,label:'Main catalogue'},
   {name:'illustrations',dir:'asa-v3-companion-import-v1',file:'companion.sqlite',
     signature:0x41534138,manifest:companionManifest,label:'Illustration companion'},
+  
 ];
 const history=new Map();
 let sqlite;
@@ -124,6 +125,7 @@ async function dispatch(request){
         switch(request.path){
           case '/api/status': return {main:main.manifest.size,companion:companion.manifest.size};
           case '/api/browse': return service.browse(query.get('chassis'));
+            case '/api/subgroup-thumbnail': return service.subgroupThumbnail(query.get('group')??'',query.get('subgroup')??'');
           case '/api/diagram': return service.diagram(query);
           case '/api/image': return service.image(query.get('id')??'');
           case '/api/parts': return await service.resolveParts(query);
