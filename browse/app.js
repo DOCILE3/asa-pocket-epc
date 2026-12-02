@@ -703,6 +703,29 @@ $('search').addEventListener('submit', event => {
   event.preventDefault();
   findChassis($('chassis').value.trim());
 });
+$('clear-chassis').addEventListener('click', () => {
+  searchRun++;
+  $('chassis').value = '';
+  $('saved-chassis').value = '';
+  closeVehicleEditor();
+  resetDiagram();
+  clearTiles();
+  browsePositions.clear();
+  category = undefined;
+  categoryTileName = undefined;
+  subgroupPosition = undefined;
+  series = [];
+  page = 0;
+  data = undefined;
+  $('vehicle').replaceChildren();
+  $('vehicle-choice').hidden = true;
+  $('vehicle-panel').hidden = true;
+  $('workspace').hidden = true;
+  $('summary').textContent = '';
+  $('status').textContent = '';
+  $('saved-status').textContent = '';
+  $('chassis').focus();
+});
 
 async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
   const run = ++searchRun;

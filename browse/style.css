@@ -29,6 +29,7 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 button:disabled { cursor:default; opacity:.65; }
 button { cursor:pointer; }
 form button { background:#ba242b; border-color:#dc464c; font-weight:700; }
+#clear-chassis { background:#26313a; }
 button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 :focus-visible { outline:2px solid #ffc682; outline-offset:2px; }
 .workspace { min-width:0; }
