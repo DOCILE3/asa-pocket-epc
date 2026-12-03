@@ -618,7 +618,10 @@ function renderParts(result) {
   const blockers = [...new Set([...view.blockers, ...view.baseline_blockers])];
   if (blockers.length) section.append(node('p', 'Open conditions: ' + blockers.join(', ')));
   if (!view.physical_rows.length) return;
+  appendPartTable(section, view.physical_rows, view.relationships);
+}
 
+function appendPartTable(section, parts, relationships) {
   const wrap = node('div', '');
   wrap.className = 'table-wrap';
   const table = node('table', '');
@@ -629,18 +632,27 @@ function renderParts(result) {
     header.append(th);
   }
   const body = table.createTBody();
-  for (const part of view.physical_rows) {
+  for (const part of parts) {
     const row = body.insertRow();
-    const evidence = view.relationships[part.relationship_key];
+    const evidence = relationships[part.relationship_key];
     const details = part.source_row?.pbook?.descriptions;
     const relation = part.immediate_replacement ? 'PBOOK: ' + part.immediate_replacement : '';
     const next = evidence?.records?.[part.relationship_key]?.rep?.physical?.next?.map(item => item.part_number).filter(Boolean).join(", ");
     const values = [
       part.display_part_number ?? '—', part.quantity ?? '—',
-      [part.supply_label, details?.part_spec?.text, details?.remarks?.text, details?.color?.text].filter(Boolean).join(' · ') || '—',
+      [part.supply_label, part.part_name, details?.part_spec?.text, details?.remarks?.text, details?.color?.text]
+        .filter(Boolean).join(' · ') || '—',
       [relation, next && 'REP: ' + next].filter(Boolean).join(' · ') || (evidence ? 'See record details' : '—'),
     ];
     for (const value of values) row.insertCell().textContent = value;
+    if (part.catalogue) {
+      const more = node('details', '');
+      more.append(node('summary', 'Catalogue details'),
+        node('p', 'Catalogue ' + part.catalogue),
+        node('p', 'Option ' + (part.opc || '—')),
+        node('p', 'Start · end: ' + [part.start_date ?? '—', part.end_date ?? '—'].join(' · ')));
+      row.cells[2].append(more);
+    }
     if (evidence) {
       const more = node('details', '');
       more.append(node('summary', 'Record details'), node('pre', JSON.stringify(evidence, null, 2)));
@@ -651,7 +663,7 @@ function renderParts(result) {
   section.append(wrap);
 }
 
-function renderGenericParts({model, pnc, rows, truncated}) {
+function renderGenericParts({model, pnc, rows, relationships, truncated}) {
   const section = $('parts');
   section.replaceChildren(node('h2', model + ' · PNC ' + pnc));
   if (!rows.length) {
@@ -659,25 +671,7 @@ function renderGenericParts({model, pnc, rows, truncated}) {
     return;
   }
   section.append(node('p', 'Model-level catalogue records. Verify fitment before ordering.'));
-  const wrap = node('div', '');
-  wrap.className = 'table-wrap';
-  const table = node('table', '');
-  const header = table.createTHead().insertRow();
-  for (const label of ['Part number', 'Part name', 'Qty', 'Option', 'Start · end', 'Catalogue']) {
-    const cell = node('th', label);
-    cell.scope = 'col';
-    header.append(cell);
-  }
-  const body = table.createTBody();
-  for (const row of rows) {
-    const tr = body.insertRow();
-    const dates = [row.start_date ?? '—', row.end_date ?? '—'].join(' · ');
-    for (const value of [row.part_number, row.part_name, row.quantity, row.opc, dates, row.catalogue]) {
-      tr.insertCell().textContent = value ?? '—';
-    }
-  }
-  wrap.append(table);
-  section.append(wrap);
+  appendPartTable(section, rows, relationships);
   if (truncated) section.append(node('p', 'Showing the first 500 catalogue records.'));
 }
 
