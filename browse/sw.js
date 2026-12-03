@@ -1,4 +1,4 @@
-const CACHE='asa-v3-combined-browse-3.0.0-rc1-pnc-simple';
+const CACHE='asa-v3-combined-browse-3.0.0-rc1-pnc-classification';
 const BASE=new URL('../',self.location.href);
 const FILES=["browse/","browse/index.html","browse/style.css","browse/app.js","browse/browser.js","browse/worker.mjs","browse/reader-vfs.mjs","browse/catalogue.mjs","wasm/sqlite3.mjs","wasm/sqlite3.wasm","catalogue-import/manifest.mjs","catalogue-import/resolver-db.mjs","import/manifest.mjs","catalogue-import/vendor/applicability.js","catalogue-import/vendor/asa_resolver.js","catalogue-import/vendor/asa_resolver_v0_09_8c.js","catalogue-import/vendor/asa_resolver_v0_09_9a3.js","catalogue-import/vendor/asa_resolver_v0_09_9b.js","catalogue-import/vendor/asa_resolver_v0_09_9c2.js","catalogue-import/vendor/asa_resolver_v0_10.js","catalogue-import/vendor/binary.js","catalogue-import/vendor/replacement_lookup_v0_09_9f.js","catalogue-import/vendor/selection_order_v0_09_9e1.js","catalogue-import/vendor/sqlite_adapter.js","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png"].map(path=>new URL(path,BASE).href);
 const PATHS=new Set(FILES.map(value=>new URL(value).pathname));

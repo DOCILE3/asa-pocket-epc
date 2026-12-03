@@ -141,6 +141,20 @@ export function createCatalogue(imageDb, history, mainDb) {
       JOIN description d ON d.language='GB' AND d.id=pn.description_id WHERE pn.code=?`, pnc)[0]?.text;
   }
 
+  function classificationLabels(model, catalogue) {
+    const labels = new Map();
+    const entries = mainRows(`SELECT DISTINCT json_extract(item.value,'$.code') AS code, d.text
+      FROM vinfo v JOIN json_each(v.record_json,'$.physical.classifications') item
+      JOIN description d ON d.language='GB' AND d.id=json_extract(item.value,'$.description_id')
+      WHERE v.model=? AND v.catalogue=? ORDER BY code,d.text`, model, catalogue);
+    for (const {code, text} of entries) {
+      if (!code || !text?.trim()) continue;
+      if (!labels.has(code)) labels.set(code, []);
+      labels.get(code).push(code + ' ' + text.trim());
+    }
+    return labels;
+  }
+
   function genericMarkers(route) {
     if (route.sources.every(source => source.hotspotStatus === 'NO_HOTSPOT_TAG_AND_NO_BASELINE_ROWS')) return [];
     if (route.sources.some(source => source.hotspotStatus === 'SOURCE_TIFF_PRIVATE_TAG_PARSED_9_RECORDS_VISUALLY_ALIGNED')) {
@@ -188,7 +202,7 @@ export function createCatalogue(imageDb, history, mainDb) {
     for (const catalogue of catalogues) {
       // Continuation rows inherit the group codes from their own model and PNC header.
       rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
-        cr.supply_condition FROM catalogue_record cr INDEXED BY cat_pnc
+        cr.supply_condition,cr.classifications_json FROM catalogue_record cr INDEXED BY cat_pnc
         LEFT JOIN catalogue_record header ON header.catalogue=cr.catalogue AND header.offset=cr.header_offset
           AND header.model_context=cr.model_context AND header.pnc=cr.pnc
         WHERE cr.catalogue=? AND cr.pnc=? AND cr.model_context=?
@@ -197,9 +211,15 @@ export function createCatalogue(imageDb, history, mainDb) {
           AND cr.part_number IS NOT NULL ORDER BY cr.offset`,
         catalogue, pnc, model, Number(route.group), Number(route.subgroup)));
     }
+    const labelsByCatalogue = new Map();
     const relationships = Object.create(null);
     const parts = rows.map(row => {
-      const {part_number:partNumber, supply_condition:supply} = row;
+      const {part_number:partNumber, supply_condition:supply, classifications_json:codes, ...application} = row;
+      if (!labelsByCatalogue.has(row.catalogue)) {
+        labelsByCatalogue.set(row.catalogue, classificationLabels(model, row.catalogue));
+      }
+      const labels = labelsByCatalogue.get(row.catalogue);
+      const classifications = [...new Set((JSON.parse(codes ?? '[]') ?? []).flatMap(code => labels.get(code) ?? [code]))];
       const masked = supply === 'NS' || partNumber === '*';
       const key = !masked && /^[A-Z0-9]{1,17}$/.test(partNumber) ? partNumber : null;
       if (key && !Object.hasOwn(relationships, key)) {
@@ -208,7 +228,9 @@ export function createCatalogue(imageDb, history, mainDb) {
       }
       const evidence = relationships[key];
       return {
-        ...row,
+        ...application,
+        part_number:partNumber,
+        classifications,
         display_part_number:masked ? '*' : partNumber,
         supply_label:supplyLabels.get(supply) ?? supply,
         relationship_key:key,
