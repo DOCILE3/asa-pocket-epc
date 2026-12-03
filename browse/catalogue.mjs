@@ -1,7 +1,7 @@
 import { ASAResolver } from '../catalogue-import/vendor/asa_resolver_v0_10.js';
 import { SQLiteAdapter, parseChassis } from '../catalogue-import/vendor/sqlite_adapter.js';
 
-export function createCatalogue(imageDb, history) {
+export function createCatalogue(imageDb, history, mainDb) {
   const images = {
     prepare(sql) {
       const all=(...bind)=>imageDb.exec({sql,bind,rowMode:'object',returnValue:'resultRows'});
@@ -22,6 +22,10 @@ export function createCatalogue(imageDb, history) {
     AND main_group=? AND subgroup=? AND illustration_id=?`);
   const recoveredHotspots = images.prepare(`SELECT pnc,x,y,width,height,'recovered_preview' AS coordinate_layer
     FROM v81_recovered_hotspot WHERE illustration_id=? ORDER BY hotspot_id`);
+  const genericRoutes = images.prepare(`SELECT main_group AS "group", subgroup, illustration_id AS illustration,
+    hotspot_source_status, catalogue FROM v81_model_route WHERE model=? ORDER BY source_order`);
+  const genericAsset = images.prepare('SELECT illustration_id,width,height FROM illustration_png WHERE illustration_id=?');
+  const assetLocations = images.prepare('SELECT disc,path FROM illustration_asset WHERE illustration_id=?');
 
 
   function inputError(message, status = 400) {
@@ -86,16 +90,99 @@ export function createCatalogue(imageDb, history) {
     return [result, selected];
   }
 
+  function genericModels() {
+    return images.prepare('SELECT DISTINCT model FROM v81_model_route ORDER BY model').all().map(row => row.model);
+  }
+
+  function genericBrowse(model) {
+    if (!/^[A-Z0-9]{1,12}$/.test(model ?? '')) throw inputError('Choose a model.');
+    const key = 'generic:' + model;
+    if (history.has(key)) return history.get(key);
+    const byDiagram = new Map();
+    for (const row of genericRoutes.all(model)) {
+      const {group, subgroup, illustration, catalogue, hotspot_source_status: hotspotStatus} = row;
+      const routeKey = [group, subgroup, illustration].join('/');
+      if (!byDiagram.has(routeKey)) byDiagram.set(routeKey, {
+        group, subgroup, illustration, available:true,
+        groupName:nameQuery.get(model, group, '')?.name ?? '',
+        subgroupName:nameQuery.get(model, group, subgroup)?.name ?? '',
+        thumbnail:thumbnailQuery.get(group, subgroup)?.illustration_id ?? illustration,
+        sources:[],
+      });
+      byDiagram.get(routeKey).sources.push({catalogue, hotspotStatus});
+    }
+    const result = {model, routes:[...byDiagram.values()]};
+    if (history.size >= 16) history.delete(history.keys().next().value);
+    history.set(key, result);
+    return result;
+  }
+
+  function genericRouteFor(query) {
+    const result = genericBrowse(query.get('model'));
+    const index = query.get('route');
+    const selected = /^\d+$/.test(index ?? '') && result.routes[Number(index)];
+    if (!selected) throw inputError('This diagram is unavailable.', 404);
+    return selected;
+  }
+
+  function mainRows(sql, ...bind) {
+    return mainDb.exec({sql,bind,rowMode:'object',returnValue:'resultRows'});
+  }
+
+  function genericMarkers(route) {
+    if (route.sources.every(source => source.hotspotStatus === 'NO_HOTSPOT_TAG_AND_NO_BASELINE_ROWS')) return [];
+    if (route.sources.some(source => source.hotspotStatus === 'SOURCE_TIFF_PRIVATE_TAG_PARSED_9_RECORDS_VISUALLY_ALIGNED')) {
+      return recoveredHotspots.all(route.illustration);
+    }
+    const discs = new Set();
+    for (const {catalogue} of route.sources) {
+      for (const row of mainRows('SELECT disc FROM catalogue_source WHERE catalogue=?', catalogue)) discs.add(row.disc);
+    }
+    const locations = assetLocations.all(route.illustration);
+    const matched = locations.filter(location => discs.has(location.disc));
+    const location = matched.length === 1 ? matched[0] : locations.length === 1 ? locations[0] : null;
+    return location ? hotspotsQuery.all(location.disc, location.path) : [];
+  }
+
+  function validHotspots(markers) {
+    return markers.filter(row => /^[A-Z0-9]{1,7}$/.test(row.pnc ?? '') &&
+      [row.x, row.y, row.width, row.height].every(Number.isFinite) && row.width > 0 && row.height > 0);
+  }
+
   function diagram(query) {
+    if (query.has('model')) {
+      const route = genericRouteFor(query);
+      const asset = genericAsset.get(route.illustration);
+      if (!asset) throw inputError('This diagram is unavailable.', 404);
+      return {...asset, hotspots:validHotspots(genericMarkers(route))};
+    }
     const [, selected] = routeFor(query);
     const asset = selected.recovered
       ? images.prepare('SELECT illustration_id,width,height FROM illustration_png WHERE illustration_id=?').get(selected.illustration)
       : assetQuery.get(selected.disc, selected.path);
     if (!asset) throw inputError('This diagram is unavailable.', 404);
     const markers = selected.recovered ? recoveredHotspots.all(selected.illustration) : hotspotsQuery.all(selected.disc, selected.path);
-    const hotspots = markers.filter(row => /^[A-Z0-9]{1,7}$/.test(row.pnc ?? '') &&
-      [row.x, row.y, row.width, row.height].every(Number.isFinite) && row.width > 0 && row.height > 0);
-    return { ...asset, recovered: selected.recovered, hotspots };
+    return { ...asset, recovered: selected.recovered, hotspots:validHotspots(markers) };
+  }
+
+  function genericParts(query) {
+    const route = genericRouteFor(query);
+    const model = query.get('model');
+    const pnc = query.get('pnc');
+    if (!validHotspots(genericMarkers(route)).some(row => row.pnc === pnc))
+      throw inputError('Choose a hotspot on this diagram.');
+    const rows = [];
+    const catalogues = [...new Set(route.sources.map(source => source.catalogue))];
+    for (const catalogue of catalogues) {
+      rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
+        d.text AS part_name FROM catalogue_record cr INDEXED BY cat_pnc
+        LEFT JOIN pnc pn ON pn.code=cr.pnc LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
+        WHERE cr.catalogue=? AND cr.pnc=? AND cr.model_context=? AND cr.main_group=? AND cr.sub_group=?
+        AND cr.part_number IS NOT NULL ORDER BY cr.offset LIMIT ?`,
+        catalogue, pnc, model, Number(route.group), Number(route.subgroup), 501 - rows.length));
+      if (rows.length > 500) break;
+    }
+    return {model, pnc, rows:rows.slice(0,500), truncated:rows.length > 500};
   }
 
   function image(id) {
@@ -120,5 +207,5 @@ export function createCatalogue(imageDb, history) {
   }
 
 
-  return {browse,diagram,image,subgroupThumbnail,resolveParts};
+  return {browse,diagram,image,subgroupThumbnail,resolveParts,genericModels,genericBrowse,genericParts};
 }

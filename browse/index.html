@@ -83,9 +83,24 @@
   <p id="find-part-status" role="status" aria-live="polite"></p>
   <section id="find-part-results" aria-live="polite"></section>
 </section>
-<section id="panel-generic" class="tab-panel placeholder-panel" role="tabpanel" aria-labelledby="tab-generic" tabindex="0" hidden>
+<section id="panel-generic" class="tab-panel" role="tabpanel" aria-labelledby="tab-generic" tabindex="0" hidden>
   <h1>Generic search</h1>
-  <p>Generic search will be added here next.</p>
+  <p>Browse parts by model without a chassis number.</p>
+  <form id="generic-form">
+    <div class="generic-fields">
+      <label>Model<select id="generic-model" required disabled><option value="">Choose model</option></select></label>
+      <label>Classification<select disabled><option>Any</option></select></label>
+      <label>Date<select disabled><option>Any</option></select></label>
+      <label>Option<select disabled><option>Any</option></select></label>
+      <label>Interior<select disabled><option>Any</option></select></label>
+      <label>Exterior<select disabled><option>Any</option></select></label>
+    </div>
+    <div class="input-row">
+      <button id="generic-submit" disabled>Browse selection</button>
+      <button id="generic-clear" type="reset">Clear</button>
+    </div>
+  </form>
+  <p id="generic-status" role="status"></p>
 </section>
 <dialog id="parts-dialog" aria-label="Parts candidates">
   <form method="dialog"><button aria-label="Close parts">Close</button></form>
