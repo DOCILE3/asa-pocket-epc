@@ -663,15 +663,14 @@ function appendPartTable(section, parts) {
       const more = node('details', '');
       more.append(node('summary', 'Catalogue details'));
       const entries = node('ul', '');
+      entries.className = 'pnc-applications';
       for (const application of part.applications) {
-        const dates = [application.start_date ?? '—', application.end_date ?? '—'].join(' to ');
-        entries.append(node('li', [
-          'Catalogue ' + application.catalogue,
-          'Option ' + (application.opc || '—'),
-          dates,
-          'Qty ' + (application.quantity ?? '—'),
-          application.supply_label,
-        ].filter(Boolean).join(' · ')));
+        const entry = node('li', '');
+        const classifications = application.classifications?.length ? application.classifications : ['Classification: —'];
+        for (const label of classifications) entry.append(node('div', label));
+        entry.append(node('div', 'Option: ' + (application.opc || '—')),
+          node('div', [application.start_date ?? '—', application.end_date ?? '—'].join(' - ')));
+        entries.append(entry);
       }
       more.append(entries);
       specCell.append(more);
