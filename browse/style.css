@@ -73,6 +73,13 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid #46515f; vertica
 #parts-dialog { width:min(46rem,calc(100% - 2rem)); max-height:85dvh; padding:1rem; border:1px solid #566474; border-radius:.7rem; color:inherit; background:#1a2027; }
 #parts-dialog::backdrop { background:#000a; }
 #parts-dialog form { display:flex; justify-content:flex-end; margin-bottom:1rem; }
+.pnc-part-name { margin:-.5rem 0 1rem; }
+.pnc-part-number { white-space:nowrap; }
+.pnc-part-number-superseded { color:#ff6668; }
+.pnc-new-part { margin-top:.3rem; }
+.pnc-new-part span { display:block; white-space:nowrap; }
+.pnc-new-part span:first-child { color:#bac4cf; font-size:.85em; }
+#parts td details { margin-top:.35rem; }
 footer { text-align:center; padding:1rem; }
 @media(min-width:800px){ .browse-tiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
 @media(max-width:680px){ header{padding:1rem;} .search-tab{padding-inline:.35rem;font-size:.8rem;} }
