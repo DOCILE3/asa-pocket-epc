@@ -1,5 +1,12 @@
 import { ASAResolver } from '../catalogue-import/vendor/asa_resolver_v0_10.js';
 import { SQLiteAdapter, parseChassis } from '../catalogue-import/vendor/sqlite_adapter.js';
+import { lookupReplacement } from '../catalogue-import/vendor/replacement_lookup_v0_09_9f.js';
+
+const supplyLabels = new Map([
+  ['NS', 'Not Supplied'],
+  ['SIK', 'Supplied In Kit'],
+  ['SIR', 'Supplied In Roll'],
+]);
 
 export function createCatalogue(imageDb, history, mainDb) {
   const images = {
@@ -175,6 +182,7 @@ export function createCatalogue(imageDb, history, mainDb) {
     const catalogues = [...new Set(route.sources.map(source => source.catalogue))];
     for (const catalogue of catalogues) {
       rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
+        cr.supply_condition,
         d.text AS part_name FROM catalogue_record cr INDEXED BY cat_pnc
         LEFT JOIN pnc pn ON pn.code=cr.pnc LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
         WHERE cr.catalogue=? AND cr.pnc=? AND cr.model_context=? AND cr.main_group=? AND cr.sub_group=?
@@ -182,7 +190,26 @@ export function createCatalogue(imageDb, history, mainDb) {
         catalogue, pnc, model, Number(route.group), Number(route.subgroup), 501 - rows.length));
       if (rows.length > 500) break;
     }
-    return {model, pnc, rows:rows.slice(0,500), truncated:rows.length > 500};
+    const relationships = Object.create(null);
+    const parts = rows.slice(0,500).map(row => {
+      const {part_number:partNumber, supply_condition:supply} = row;
+      const masked = supply === 'NS' || partNumber === '*';
+      const key = !masked && /^[A-Z0-9]{1,17}$/.test(partNumber) ? partNumber : null;
+      if (key && !Object.hasOwn(relationships, key)) {
+        const evidence = lookupReplacement(main, key);
+        relationships[key] = evidence.status === 'not_found' ? null : evidence;
+      }
+      const evidence = relationships[key];
+      return {
+        ...row,
+        display_part_number:masked ? '*' : partNumber,
+        supply_label:supplyLabels.get(supply) ?? supply,
+        relationship_key:key,
+        immediate_replacement:evidence?.pbook_immediate ?? null,
+        source_row:{pbook:evidence?.records?.[key]?.pbook},
+      };
+    });
+    return {model, pnc, rows:parts, relationships, truncated:rows.length > 500};
   }
 
   function image(id) {
