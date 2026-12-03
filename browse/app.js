@@ -604,10 +604,19 @@ drawingPanel.addEventListener('touchcancel', () => {
   positionSlide(0);
 });
 
+function renderPartHeading(section, {model, pnc, partName}) {
+  section.replaceChildren(node('h2', [model, 'PNC ' + pnc].filter(Boolean).join(' · ')));
+  if (partName) {
+    const name = node('p', partName);
+    name.className = 'pnc-part-name';
+    section.append(name);
+  }
+}
+
 function renderParts(result) {
   const section = $('parts');
   const view = result.presentation;
-  section.replaceChildren(node('h2', 'PNC ' + result.pnc + ' · Parts candidates'));
+  renderPartHeading(section, result);
   const status = {
     single_candidate: 'One candidate', review_alternatives: 'Review alternatives',
     no_candidate_under_supported_rules: 'No candidate under supported rules',
@@ -626,7 +635,7 @@ function appendPartTable(section, parts, relationships) {
   wrap.className = 'table-wrap';
   const table = node('table', '');
   const header = table.createTHead().insertRow();
-  for (const label of ['Part number', 'Qty', 'Supply / details', 'Replacement evidence']) {
+  for (const label of ['Part Number', 'Qty', 'Part Spec']) {
     const th = node('th', label);
     th.scope = 'col';
     header.append(th);
@@ -636,15 +645,22 @@ function appendPartTable(section, parts, relationships) {
     const row = body.insertRow();
     const evidence = relationships[part.relationship_key];
     const details = part.source_row?.pbook?.descriptions;
-    const relation = part.immediate_replacement ? 'PBOOK: ' + part.immediate_replacement : '';
     const next = evidence?.records?.[part.relationship_key]?.rep?.physical?.next?.map(item => item.part_number).filter(Boolean).join(", ");
-    const values = [
-      part.display_part_number ?? '—', part.quantity ?? '—',
-      [part.supply_label, part.part_name, details?.part_spec?.text, details?.remarks?.text, details?.color?.text]
-        .filter(Boolean).join(' · ') || '—',
-      [relation, next && 'REP: ' + next].filter(Boolean).join(' · ') || (evidence ? 'See record details' : '—'),
-    ];
-    for (const value of values) row.insertCell().textContent = value;
+    const numberCell = row.insertCell();
+    const number = node('span', part.display_part_number ?? '—');
+    number.className = 'pnc-part-number';
+    numberCell.append(number);
+    if (part.immediate_replacement) {
+      number.classList.add('pnc-part-number-superseded');
+      const replacement = node('div', '');
+      replacement.className = 'pnc-new-part';
+      replacement.append(node('span', 'New P/N'), node('span', part.immediate_replacement));
+      numberCell.append(replacement);
+    }
+    row.insertCell().textContent = part.quantity ?? '—';
+    const specCell = row.insertCell();
+    specCell.textContent = [details?.part_spec?.text, part.supply_label, details?.remarks?.text, details?.color?.text]
+      .filter(Boolean).join(' · ') || '—';
     if (part.applications?.length) {
       const more = node('details', '');
       more.append(node('summary', 'Catalogue details'));
@@ -660,21 +676,23 @@ function appendPartTable(section, parts, relationships) {
         ].filter(Boolean).join(' · ')));
       }
       more.append(entries);
-      row.cells[2].append(more);
+      specCell.append(more);
     }
     if (evidence) {
       const more = node('details', '');
-      more.append(node('summary', 'Record details'), node('pre', JSON.stringify(evidence, null, 2)));
-      row.lastElementChild.append(more);
+      more.append(node('summary', 'Replacement evidence'));
+      if (next) more.append(node('p', 'REP: ' + next));
+      more.append(node('pre', JSON.stringify(evidence, null, 2)));
+      numberCell.append(more);
     }
   }
   wrap.append(table);
   section.append(wrap);
 }
 
-function renderGenericParts({model, pnc, rows, relationships}) {
+function renderGenericParts({model, pnc, partName, rows, relationships}) {
   const section = $('parts');
-  section.replaceChildren(node('h2', model + ' · PNC ' + pnc));
+  renderPartHeading(section, {model, pnc, partName});
   if (!rows.length) {
     section.append(node('p', 'No catalogue part records for this model and subgroup.'));
     return;

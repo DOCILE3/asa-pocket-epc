@@ -136,6 +136,11 @@ export function createCatalogue(imageDb, history, mainDb) {
     return mainDb.exec({sql,bind,rowMode:'object',returnValue:'resultRows'});
   }
 
+  function pncName(pnc) {
+    return mainRows(`SELECT d.text FROM pnc pn
+      JOIN description d ON d.language='GB' AND d.id=pn.description_id WHERE pn.code=?`, pnc)[0]?.text;
+  }
+
   function genericMarkers(route) {
     if (route.sources.every(source => source.hotspotStatus === 'NO_HOTSPOT_TAG_AND_NO_BASELINE_ROWS')) return [];
     if (route.sources.some(source => source.hotspotStatus === 'SOURCE_TIFF_PRIVATE_TAG_PARSED_9_RECORDS_VISUALLY_ALIGNED')) {
@@ -183,11 +188,9 @@ export function createCatalogue(imageDb, history, mainDb) {
     for (const catalogue of catalogues) {
       // Continuation rows inherit the group codes from their own model and PNC header.
       rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
-        cr.supply_condition,
-        d.text AS part_name FROM catalogue_record cr INDEXED BY cat_pnc
+        cr.supply_condition FROM catalogue_record cr INDEXED BY cat_pnc
         LEFT JOIN catalogue_record header ON header.catalogue=cr.catalogue AND header.offset=cr.header_offset
           AND header.model_context=cr.model_context AND header.pnc=cr.pnc
-        LEFT JOIN pnc pn ON pn.code=cr.pnc LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
         WHERE cr.catalogue=? AND cr.pnc=? AND cr.model_context=?
           AND COALESCE(cr.main_group, header.main_group)=?
           AND COALESCE(cr.sub_group, header.sub_group)=?
@@ -213,7 +216,7 @@ export function createCatalogue(imageDb, history, mainDb) {
         source_row:{pbook:evidence?.records?.[key]?.pbook},
       };
     });
-    return {model, pnc, rows:parts, relationships};
+    return {model, pnc, partName:pncName(pnc), rows:parts, relationships};
   }
 
   function image(id) {
@@ -234,7 +237,9 @@ export function createCatalogue(imageDb, history, mainDb) {
     const pnc = query.get('pnc');
     if (!diagram(query).hotspots.some(row => row.pnc === pnc)) throw inputError('Choose a hotspot on this diagram.');
     const result = await resolver.resolve({ chassis: browseResult.chassis, pnc });
-    return { version: result.version, pnc, status: result.status, presentation: result.presentation_v0_10 };
+    const model = browseResult.vehicles[Number(query.get('vehicle'))].model;
+    return { version: result.version, model, pnc, partName:pncName(pnc), status: result.status,
+      presentation: result.presentation_v0_10 };
   }
 
 
