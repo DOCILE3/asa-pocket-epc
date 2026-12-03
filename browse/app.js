@@ -944,12 +944,24 @@ function renderPartSearch(result, run) {
   }
 }
 
+function clearPartSearchResults() {
+  const results = $('find-part-results');
+  for (const image of results.querySelectorAll('img')) releaseImage(image);
+  results.replaceChildren();
+}
+
+$('find-part-form').addEventListener('reset', () => {
+  partSearchRun++;
+  $('find-part-status').textContent = '';
+  clearPartSearchResults();
+});
+
 $('find-part-form').addEventListener('submit', async event => {
   event.preventDefault();
   const run = ++partSearchRun;
   const partNumber = $('find-part-number').value.trim();
   $('find-part-status').textContent = 'Searching the imported chassis catalogue by part number and PNC…';
-  $('find-part-results').replaceChildren();
+  clearPartSearchResults();
   try {
     const result = await get('/api/find-part', {partNumber});
     if (run === partSearchRun) renderPartSearch(result, run);

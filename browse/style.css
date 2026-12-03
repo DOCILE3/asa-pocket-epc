@@ -24,7 +24,7 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 .generic-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-bottom:.75rem; }
 .generic-fields select { display:block; width:100%; min-width:0; margin-top:.25rem; }
 .generic-fields select:disabled { opacity:.65; }
-#generic-clear { background:#b71925; }
+.clear-search { background:#b71925; }
 #generic-status:empty { display:none; }
 #panel-generic .workspace { margin-top:1rem; }
 #save-vehicle { margin-top:.75rem; }
@@ -33,7 +33,6 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 button:disabled { cursor:default; opacity:.65; }
 button { cursor:pointer; }
 form button { background:#ba242b; border-color:#dc464c; font-weight:700; }
-#clear-chassis { background:#26313a; }
 button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 :focus-visible { outline:2px solid #ffc682; outline-offset:2px; }
 .workspace { min-width:0; }
