@@ -21,8 +21,12 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 .search-tab[aria-selected="true"] { border-color:#ed0012; background:#303b45; color:#f4f7fa; }
 .tab-panel { min-width:0; padding:1rem; border:1px solid #363e49; border-radius:.8rem; background:#1a2027; }
 .tab-panel h1 { font-size:1.35rem; margin:0 0 1rem; }
-.placeholder-panel { min-height:15rem; }
-.placeholder-panel p { color:#bac4cf; }
+.generic-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-bottom:.75rem; }
+.generic-fields select { display:block; width:100%; min-width:0; margin-top:.25rem; }
+.generic-fields select:disabled { opacity:.65; }
+#generic-clear { background:#b71925; }
+#generic-status:empty { display:none; }
+#panel-generic .workspace { margin-top:1rem; }
 #save-vehicle { margin-top:.75rem; }
 #vehicle-name { text-transform:none; margin-bottom:.5rem; }
 #edit-saved-vehicle { margin-bottom:1rem; }

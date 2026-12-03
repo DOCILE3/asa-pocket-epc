@@ -120,12 +120,15 @@ async function dispatch(request){
     return withReader(root,main,mainDb=>withReader(root,companion,async images=>{
       useDatabase(mainDb);
       try{
-        const service=createCatalogue(images,history);
+        const service=createCatalogue(images,history,mainDb);
         const query=queryFor(request);
         switch(request.path){
           case '/api/status': return {main:main.manifest.size,companion:companion.manifest.size};
           case '/api/browse': return service.browse(query.get('chassis'));
-            case '/api/subgroup-thumbnail': return service.subgroupThumbnail(query.get('group')??'',query.get('subgroup')??'');
+          case '/api/generic/models': return service.genericModels();
+          case '/api/generic/browse': return service.genericBrowse(query.get('model'));
+          case '/api/generic/parts': return service.genericParts(query);
+          case '/api/subgroup-thumbnail': return service.subgroupThumbnail(query.get('group')??'',query.get('subgroup')??'');
           case '/api/diagram': return service.diagram(query);
           case '/api/image': return service.image(query.get('id')??'');
           case '/api/parts': return await service.resolveParts(query);

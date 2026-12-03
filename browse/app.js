@@ -9,6 +9,11 @@ let series = [], page = 0, returnTile, swipe, slideTimer;
 const adjacent = new Map();
 const browsePositions = new Map();
 let category, categoryTileName, subgroupPosition, partsPosition, centerOnOpen = false;
+let browseOwner = 'vehicles', genericResult, genericRun = 0, genericModels;
+
+function currentBrowseVehicle() {
+  return browseOwner === 'generic' ? genericResult : data?.vehicles[vehicleIndex];
+}
 
 function pagePosition() {
   return { left:window.scrollX, top:window.scrollY };
@@ -25,7 +30,7 @@ const categoryNames = new Map([
 ]);
 
 function routesForVehicle() {
-  return data.vehicles[vehicleIndex].routes;
+  return currentBrowseVehicle().routes;
 }
 
 function groupRoutes(indices, keyFor) {
@@ -48,12 +53,22 @@ const searchTabs = [...document.querySelectorAll('[data-search-tab]')];
 function selectSearchTab(name, {focus = false} = {}) {
   const selected = searchTabs.find(tab => tab.dataset.searchTab === name);
   if (!selected) return;
+  const changesCatalogue = name !== 'find-part' && name !== browseOwner;
+  if (changesCatalogue) resetCatalogueView();
   for (const tab of searchTabs) {
     const active = tab === selected;
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
     $(tab.getAttribute('aria-controls')).hidden = !active;
   }
+  if (changesCatalogue) {
+    browseOwner = name;
+    $(selected.getAttribute('aria-controls')).append($('workspace'));
+    const vehicle = currentBrowseVehicle();
+    $('workspace').hidden = !vehicle?.routes.length;
+    if (vehicle?.routes.length) showCategories({position:false});
+  }
+  if (name === 'generic') loadGenericModels();
   if (focus) selected.focus();
 }
 for (const [index, tab] of searchTabs.entries()) {
@@ -225,16 +240,18 @@ function resetDiagram() {
 }
 
 function showVehicle({fromSavedVehicle = false} = {}) {
-  browsePositions.clear();
-  categoryTileName = undefined;
-  subgroupPosition = undefined;
   vehicleIndex = Number($('vehicle').value);
   const v = data.vehicles[vehicleIndex];
   $('summary').textContent = [v.model, v.specification.classification, v.catalogue, 'Disc ' + v.disc].filter(Boolean).join(' · ');
-  $('workspace').hidden = !v.routes.length;
   $('status').textContent = v.routes.length ? ''
     : v.catalogue ? 'No diagram routes matched the experimental browse rules.' : 'A unique catalogue could not be selected for this vehicle.';
-  showCategories({fromSavedVehicle});
+  if (browseOwner === 'vehicles') {
+    browsePositions.clear();
+    categoryTileName = undefined;
+    subgroupPosition = undefined;
+    $('workspace').hidden = !v.routes.length;
+    showCategories({fromSavedVehicle});
+  }
 }
 
 const thumbnailObserver = new IntersectionObserver(entries => {
@@ -281,7 +298,20 @@ function addTile(label, detail, indices, open) {
 
 const subgroupKey = route => route.group + '-' + route.subgroup;
 
-function showCategories({fromSavedVehicle = false} = {}) {
+function resetCatalogueView() {
+  resetDiagram();
+  clearTiles();
+  browsePositions.clear();
+  category = undefined;
+  categoryTileName = undefined;
+  subgroupPosition = undefined;
+  centerOnOpen = false;
+  series = [];
+  page = 0;
+  $('workspace').hidden = true;
+}
+
+function showCategories({fromSavedVehicle = false, position = true} = {}) {
   resetDiagram();
   centerOnOpen = false;
   $('diagram-viewer').closest('.drawing').style.removeProperty('--center-room');
@@ -291,7 +321,7 @@ function showCategories({fromSavedVehicle = false} = {}) {
   $('workspace').querySelector('.drawing').hidden = true;
   $('back-to-categories').hidden = true;
   $('browse-title').textContent = 'Browse Catalogue';
-  $('browse-model').textContent = data.vehicles[vehicleIndex].model;
+  $('browse-model').textContent = currentBrowseVehicle().model;
   const indices = routesForVehicle().map((_, index) => index);
   const categories = groupRoutes(indices, route =>
     [...categoryNames].find(([, groups]) => groups.split(' ').includes(route.group))?.[0] ?? 'Other');
@@ -306,6 +336,7 @@ function showCategories({fromSavedVehicle = false} = {}) {
     });
     tile.dataset.category = name;
   }
+  if (!position) return;
   if (!fromSavedVehicle) {
     positionBrowseTiles(browsePositions.get(null));
   } else if (indices.length) {
@@ -368,6 +399,7 @@ function positionBrowseTiles(saved, {focus = !saved} = {}) {
 }
 
 function routeParams(index = routeIndex) {
+  if (browseOwner === 'generic') return {model:genericResult.model, route:index};
   return { chassis: data.chassis, vehicle: vehicleIndex, route: index };
 }
 
@@ -619,6 +651,36 @@ function renderParts(result) {
   section.append(wrap);
 }
 
+function renderGenericParts({model, pnc, rows, truncated}) {
+  const section = $('parts');
+  section.replaceChildren(node('h2', model + ' · PNC ' + pnc));
+  if (!rows.length) {
+    section.append(node('p', 'No catalogue part records for this model and subgroup.'));
+    return;
+  }
+  section.append(node('p', 'Model-level catalogue records. Verify fitment before ordering.'));
+  const wrap = node('div', '');
+  wrap.className = 'table-wrap';
+  const table = node('table', '');
+  const header = table.createTHead().insertRow();
+  for (const label of ['Part number', 'Part name', 'Qty', 'Option', 'Start · end', 'Catalogue']) {
+    const cell = node('th', label);
+    cell.scope = 'col';
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    const dates = [row.start_date ?? '—', row.end_date ?? '—'].join(' · ');
+    for (const value of [row.part_number, row.part_name, row.quantity, row.opc, dates, row.catalogue]) {
+      tr.insertCell().textContent = value ?? '—';
+    }
+  }
+  wrap.append(table);
+  section.append(wrap);
+  if (truncated) section.append(node('p', 'Showing the first 500 catalogue records.'));
+}
+
 async function showParts(pnc) {
   if (!activeDiagram || !pnc) return;
   const run = ++partsRun;
@@ -630,8 +692,12 @@ async function showParts(pnc) {
   }
   $('parts').replaceChildren(node('p', 'Looking up PNC ' + pnc + '…'));
   try {
-    const result = await get('/api/parts', { ...routeParams(), pnc });
-    if (run === partsRun) renderParts(result);
+    const generic = browseOwner === 'generic';
+    const result = await get(generic ? '/api/generic/parts' : '/api/parts', { ...routeParams(), pnc });
+    if (run === partsRun) {
+      if (generic) renderGenericParts(result);
+      else renderParts(result);
+    }
   } catch (error) {
     if (run === partsRun) $('parts').replaceChildren(node('p', error.message));
   }
@@ -708,14 +774,7 @@ $('clear-chassis').addEventListener('click', () => {
   $('chassis').value = '';
   $('saved-chassis').value = '';
   closeVehicleEditor();
-  resetDiagram();
-  clearTiles();
-  browsePositions.clear();
-  category = undefined;
-  categoryTileName = undefined;
-  subgroupPosition = undefined;
-  series = [];
-  page = 0;
+  resetCatalogueView();
   data = undefined;
   $('vehicle').replaceChildren();
   $('vehicle-choice').hidden = true;
@@ -730,9 +789,9 @@ async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
   const run = ++searchRun;
   if (!fromSavedVehicle) $('saved-chassis').value = '';
   closeVehicleEditor();
-  resetDiagram();
-  clearTiles();
-  $('vehicle-panel').hidden = $('workspace').hidden = true;
+  if (browseOwner === 'vehicles') resetCatalogueView();
+  data = undefined;
+  $('vehicle-panel').hidden = true;
   $('status').textContent = 'Searching for chassis…';
   try {
     const result = await get('/api/browse', {chassis});
@@ -751,6 +810,50 @@ async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
     if (run === searchRun) $('status').textContent = error.message;
   }
 }
+
+async function loadGenericModels() {
+  if (genericModels) return;
+  $('generic-status').textContent = 'Loading models…';
+  genericModels = get('/api/generic/models');
+  try {
+    const models = await genericModels;
+    options($('generic-model'), [['', 'Choose model'], ...models.map(model => [model, model])]);
+    $('generic-model').disabled = $('generic-submit').disabled = !models.length;
+    $('generic-status').textContent = models.length ? '' : 'No models are available in the illustration companion.';
+  } catch (error) {
+    genericModels = undefined;
+    $('generic-status').textContent = error.message;
+  }
+}
+
+function clearGenericResult() {
+  genericRun++;
+  genericResult = undefined;
+  if (browseOwner === 'generic') resetCatalogueView();
+  $('generic-status').textContent = '';
+}
+
+$('generic-form').addEventListener('reset', clearGenericResult);
+$('generic-model').addEventListener('change', clearGenericResult);
+$('generic-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const model = $('generic-model').value;
+  clearGenericResult();
+  const run = genericRun;
+  $('generic-status').textContent = 'Loading catalogue…';
+  try {
+    const result = await get('/api/generic/browse', {model});
+    if (run !== genericRun) return;
+    genericResult = result;
+    $('generic-status').textContent = result.routes.length ? '' : 'No diagrams found for ' + model + '.';
+    if (browseOwner === 'generic' && result.routes.length) {
+      $('workspace').hidden = false;
+      showCategories({position:!$('panel-generic').hidden});
+    }
+  } catch (error) {
+    if (run === genericRun) $('generic-status').textContent = error.message;
+  }
+});
 
 let partSearchRun = 0;
 function renderPartSearch(result, run) {
