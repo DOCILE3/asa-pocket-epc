@@ -627,10 +627,10 @@ function renderParts(result) {
   const blockers = [...new Set([...view.blockers, ...view.baseline_blockers])];
   if (blockers.length) section.append(node('p', 'Open conditions: ' + blockers.join(', ')));
   if (!view.physical_rows.length) return;
-  appendPartTable(section, view.physical_rows, view.relationships);
+  appendPartTable(section, view.physical_rows);
 }
 
-function appendPartTable(section, parts, relationships) {
+function appendPartTable(section, parts) {
   const wrap = node('div', '');
   wrap.className = 'table-wrap';
   const table = node('table', '');
@@ -643,9 +643,7 @@ function appendPartTable(section, parts, relationships) {
   const body = table.createTBody();
   for (const part of parts) {
     const row = body.insertRow();
-    const evidence = relationships[part.relationship_key];
     const details = part.source_row?.pbook?.descriptions;
-    const next = evidence?.records?.[part.relationship_key]?.rep?.physical?.next?.map(item => item.part_number).filter(Boolean).join(", ");
     const numberCell = row.insertCell();
     const number = node('span', part.display_part_number ?? '—');
     number.className = 'pnc-part-number';
@@ -678,19 +676,12 @@ function appendPartTable(section, parts, relationships) {
       more.append(entries);
       specCell.append(more);
     }
-    if (evidence) {
-      const more = node('details', '');
-      more.append(node('summary', 'Replacement evidence'));
-      if (next) more.append(node('p', 'REP: ' + next));
-      more.append(node('pre', JSON.stringify(evidence, null, 2)));
-      numberCell.append(more);
-    }
   }
   wrap.append(table);
   section.append(wrap);
 }
 
-function renderGenericParts({model, pnc, partName, rows, relationships}) {
+function renderGenericParts({model, pnc, partName, rows}) {
   const section = $('parts');
   renderPartHeading(section, {model, pnc, partName});
   if (!rows.length) {
@@ -715,7 +706,7 @@ function renderGenericParts({model, pnc, partName, rows, relationships}) {
       applications,
     });
   }
-  appendPartTable(section, parts, relationships);
+  appendPartTable(section, parts);
 }
 
 async function showParts(pnc) {
