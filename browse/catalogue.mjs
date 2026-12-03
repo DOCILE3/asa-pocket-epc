@@ -181,17 +181,21 @@ export function createCatalogue(imageDb, history, mainDb) {
     const rows = [];
     const catalogues = [...new Set(route.sources.map(source => source.catalogue))];
     for (const catalogue of catalogues) {
+      // Continuation rows inherit the group codes from their own model and PNC header.
       rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
         cr.supply_condition,
         d.text AS part_name FROM catalogue_record cr INDEXED BY cat_pnc
+        LEFT JOIN catalogue_record header ON header.catalogue=cr.catalogue AND header.offset=cr.header_offset
+          AND header.model_context=cr.model_context AND header.pnc=cr.pnc
         LEFT JOIN pnc pn ON pn.code=cr.pnc LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
-        WHERE cr.catalogue=? AND cr.pnc=? AND cr.model_context=? AND cr.main_group=? AND cr.sub_group=?
-        AND cr.part_number IS NOT NULL ORDER BY cr.offset LIMIT ?`,
-        catalogue, pnc, model, Number(route.group), Number(route.subgroup), 501 - rows.length));
-      if (rows.length > 500) break;
+        WHERE cr.catalogue=? AND cr.pnc=? AND cr.model_context=?
+          AND COALESCE(cr.main_group, header.main_group)=?
+          AND COALESCE(cr.sub_group, header.sub_group)=?
+          AND cr.part_number IS NOT NULL ORDER BY cr.offset`,
+        catalogue, pnc, model, Number(route.group), Number(route.subgroup)));
     }
     const relationships = Object.create(null);
-    const parts = rows.slice(0,500).map(row => {
+    const parts = rows.map(row => {
       const {part_number:partNumber, supply_condition:supply} = row;
       const masked = supply === 'NS' || partNumber === '*';
       const key = !masked && /^[A-Z0-9]{1,17}$/.test(partNumber) ? partNumber : null;
@@ -209,7 +213,7 @@ export function createCatalogue(imageDb, history, mainDb) {
         source_row:{pbook:evidence?.records?.[key]?.pbook},
       };
     });
-    return {model, pnc, rows:parts, relationships, truncated:rows.length > 500};
+    return {model, pnc, rows:parts, relationships};
   }
 
   function image(id) {
