@@ -413,7 +413,7 @@ function showSubgroups(name, indices) {
 function positionBrowse(saved, {focus = !saved} = {}) {
   const grid = $('browse-tiles');
   const tiles = grid.children;
-  const model = browseOwner === 'vehicles' && !category ? $('browse-model') : null;
+  const model = category ? null : $('browse-model');
   const start = (model ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
   const end = model ? start : (tiles[2] ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
   if (!start || !end) return;
@@ -927,6 +927,7 @@ async function loadGenericModels() {
 function clearGenericResult() {
   genericRun++;
   genericResult = undefined;
+  $('generic-summary').replaceChildren();
   if (browseOwner === 'generic') resetCatalogueView();
   $('generic-status').textContent = '';
 }
@@ -966,7 +967,9 @@ $('generic-classification').addEventListener('change', clearGenericResult);
 $('generic-form').addEventListener('submit', async event => {
   event.preventDefault();
   const model = $('generic-model').value;
-  const classification = $('generic-classification').value;
+  const selection = $('generic-classification');
+  const classification = selection.value;
+  const classificationLabel = classification && selection.selectedOptions[0].textContent;
   if ($('generic-submit').disabled) return;
   clearGenericResult();
   const run = genericRun;
@@ -975,6 +978,8 @@ $('generic-form').addEventListener('submit', async event => {
     const result = await get('/api/generic/browse', {model, classification});
     if (run !== genericRun) return;
     genericResult = result;
+    $('generic-summary').append(node('p', result.model));
+    if (classificationLabel) $('generic-summary').append(node('p', 'Classification · ' + classificationLabel));
     $('generic-status').textContent = result.routes.length ? '' :
       'No diagrams found for ' + [model, classification].filter(Boolean).join(' · ') + '.';
     if (browseOwner === 'generic' && result.routes.length) {
