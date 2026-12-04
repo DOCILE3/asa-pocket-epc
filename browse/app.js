@@ -791,6 +791,13 @@ async function showParts(pnc) {
 }
 
 $('vehicle').addEventListener('change', () => showVehicle());
+// Browse navigation also moves focus after a tap or swipe to preserve the reading order.
+document.addEventListener('pointerdown', () => {
+  document.documentElement.classList.add('pointer-navigation');
+}, {capture:true, passive:true});
+document.addEventListener('keydown', () => {
+  document.documentElement.classList.remove('pointer-navigation');
+}, {capture:true});
 for (const event of ['pointerdown', 'wheel', 'keydown']) {
   document.addEventListener(event, () => clearTimeout(savedCatalogueScroll), {passive:true});
 }
