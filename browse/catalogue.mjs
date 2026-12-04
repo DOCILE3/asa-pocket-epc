@@ -23,8 +23,10 @@ export function createCatalogue(imageDb, history, mainDb) {
   const assetQuery = images.prepare(`SELECT a.illustration_id,p.width,p.height FROM illustration_asset a
     JOIN illustration_png p USING(illustration_id) WHERE a.disc=? AND a.path=?`);
   const pngQuery = images.prepare('SELECT png_blob FROM illustration_png WHERE illustration_id=?');
-  const hotspotsQuery = images.prepare(`SELECT pnc,x,y,width,height,coordinate_layer FROM v81_hotspot_preview
-    WHERE disc=? AND path=? ORDER BY offset`);
+  const hotspotsQuery = images.prepare(`SELECT preview.pnc,preview.x,preview.y,preview.width,preview.height,
+    preview.coordinate_layer,source.tail_hex FROM v81_hotspot_preview preview
+    JOIN illustration_hotspot source USING(disc,path,offset)
+    WHERE preview.disc=? AND preview.path=? ORDER BY preview.offset`);
   const recoveredRouteQuery = images.prepare(`SELECT 1 FROM v81_model_route WHERE catalogue=? AND model=?
     AND main_group=? AND subgroup=? AND illustration_id=?`);
   const recoveredHotspots = images.prepare(`SELECT pnc,x,y,width,height,'recovered_preview' AS coordinate_layer
@@ -171,8 +173,32 @@ export function createCatalogue(imageDb, history, mainDb) {
   }
 
   function validHotspots(markers) {
-    return markers.filter(row => /^[A-Z0-9]{1,7}$/.test(row.pnc ?? '') &&
-      [row.x, row.y, row.width, row.height].every(Number.isFinite) && row.width > 0 && row.height > 0);
+    return markers.filter(row => /^[A-Z0-9]{1,7}$/.test(row.pnc ?? '') && hasHotspotRect(row));
+  }
+
+  function hasHotspotRect(row) {
+    return [row.x, row.y, row.width, row.height].every(Number.isFinite) && row.width > 0 && row.height > 0;
+  }
+
+  function diagramReferences(markers, routes, selected) {
+    const sourceCatalogues = new Set(selected.sources?.map(source => source.catalogue));
+    const references = [];
+    for (const row of markers) {
+      // The two-byte source flag 02 00 identifies reference records.
+      if (row.tail_hex !== '0200' || !hasHotspotRect(row)) continue;
+      const code = row.pnc?.trim().match(/^(\d{2})[ -]+(\d{3})\)?$/);
+      if (!code) continue;
+      const [, group, subgroup] = code;
+      const targets = [];
+      for (const [index, route] of routes.entries()) {
+        if (route === selected || !route.available || route.group !== group || route.subgroup !== subgroup) continue;
+        if (route.sources && !route.sources.some(source => sourceCatalogues.has(source.catalogue))) continue;
+        targets.push(index);
+      }
+      const {x,y,width,height} = row;
+      references.push({group,subgroup,x,y,width,height,targets});
+    }
+    return references;
   }
 
   function diagram(query) {
@@ -180,15 +206,18 @@ export function createCatalogue(imageDb, history, mainDb) {
       const route = genericRouteFor(query);
       const asset = genericAsset.get(route.illustration);
       if (!asset) throw inputError('This diagram is unavailable.', 404);
-      return {...asset, hotspots:validHotspots(genericMarkers(route))};
+      const markers = genericMarkers(route);
+      return {...asset, hotspots:validHotspots(markers),
+        references:diagramReferences(markers, genericBrowse(query.get('model')).routes, route)};
     }
-    const [, selected] = routeFor(query);
+    const [result, selected] = routeFor(query);
     const asset = selected.recovered
       ? images.prepare('SELECT illustration_id,width,height FROM illustration_png WHERE illustration_id=?').get(selected.illustration)
       : assetQuery.get(selected.disc, selected.path);
     if (!asset) throw inputError('This diagram is unavailable.', 404);
     const markers = selected.recovered ? recoveredHotspots.all(selected.illustration) : hotspotsQuery.all(selected.disc, selected.path);
-    return { ...asset, recovered: selected.recovered, hotspots:validHotspots(markers) };
+    return { ...asset, recovered: selected.recovered, hotspots:validHotspots(markers),
+      references:diagramReferences(markers, result.vehicles[Number(query.get('vehicle'))].routes, selected) };
   }
 
   function genericParts(query) {
