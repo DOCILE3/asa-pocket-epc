@@ -49,8 +49,8 @@ button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 .browse { padding-bottom:calc(1rem + var(--browse-room, 0px)); touch-action:pan-y pinch-zoom; }
 #callout { width:100%; margin-bottom:1rem; }
 #back-to-categories,#back-to-diagrams { margin-bottom:1rem; }
-.browse-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
-.browse-tiles button { display:grid; align-content:start; gap:.35rem; background:#232e38; text-align:left; overflow-wrap:anywhere; }
+.browse-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.875rem .65rem; }
+.browse-tiles button { display:grid; align-content:start; gap:.35rem; min-width:0; padding:0; border:0; background:transparent; text-align:left; overflow-wrap:anywhere; }
 .browse-tiles small { color:#bac4cf; }
 .tile-preview { display:grid; place-items:center; aspect-ratio:294/162; background:#14191f; overflow:hidden; }
 .tile-preview img { display:block; width:100%; height:100%; object-fit:contain; }
