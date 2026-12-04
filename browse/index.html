@@ -35,7 +35,7 @@
   <p id="status" role="status"></p>
 <section id="vehicle-panel" hidden>
   <div id="vehicle-choice" hidden><label for="vehicle">Vehicle record</label><select id="vehicle"></select></div>
-  <div id="summary"></div>
+  <div id="summary" class="search-summary"></div>
   <button id="edit-saved-vehicle" type="button" aria-controls="save-vehicle" aria-expanded="false" hidden>Save vehicle</button>
   <form id="save-vehicle" class="saved-vehicles" hidden>
     <label for="vehicle-name">Vehicle name</label>
@@ -101,6 +101,7 @@
     </div>
   </form>
   <p id="generic-status" role="status"></p>
+  <div id="generic-summary" class="search-summary"></div>
 </section>
 <dialog id="parts-dialog" aria-label="Parts candidates">
   <form method="dialog"><button aria-label="Close parts">Close</button></form>

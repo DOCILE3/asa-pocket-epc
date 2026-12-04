@@ -5,11 +5,12 @@ body { margin:0; }
 header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem max(1.25rem,calc((100vw - 1180px)/2)); border-bottom:1px solid #363e49; background:#1a2027; }
 .brand { font-weight:750; white-space:nowrap; }
 .brand span { color:#ff6668; }
-.mode, footer, #summary, #status, #diagram-status { color:#bac4cf; }
-#summary { margin-block:1rem; overflow-wrap:anywhere; }
-#summary p { margin:0; }
-#summary p + p { margin-top:.3rem; }
-#summary p:first-child { color:#f4f7fa; font-weight:700; }
+.mode, footer, .search-summary, #status, #diagram-status { color:#bac4cf; }
+.search-summary { margin-block:1rem; overflow-wrap:anywhere; }
+.search-summary:empty { display:none; }
+.search-summary p { margin:0; }
+.search-summary p + p { margin-top:.3rem; }
+.search-summary p:first-child { color:#f4f7fa; font-weight:700; }
 main { width:min(1180px,calc(100% - 2.5rem)); margin:2rem auto; }
 h1 { margin:0 0 1.1rem; font-size:2rem; }
 h2 { margin:0 0 1rem; font-size:1.22rem; }
