@@ -243,12 +243,12 @@ function resetDiagram() {
 function showVehicle({fromSavedVehicle = false} = {}) {
   vehicleIndex = Number($('vehicle').value);
   const v = data.vehicles[vehicleIndex];
-  const {classification, exterior, interior, production_code: productionCode} = v.specification;
+  const {classification, opc: optionGroup, exterior, interior, production_code: productionCode} = v.specification;
   const identity = [v.model, classification].filter(Boolean).join(' · ');
   const lines = [
     identity && node('p', identity),
     v.classificationDescription && node('p', v.classificationDescription),
-    node('p', 'Option · ' + (v.optionCodes?.join(' · ') || '—')),
+    node('p', 'Option · ' + (optionGroup || '—')),
     node('p', 'EXT/INT · ' + (exterior || '—') + ' · ' + (interior || '—')),
     node('p', 'Production date · ' + (productionCode ?? '—')),
   ];
