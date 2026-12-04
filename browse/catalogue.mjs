@@ -56,6 +56,10 @@ export function createCatalogue(imageDb, history, mainDb) {
       const { disc, specification } = entry.vehicle;
       const model = specification.model;
       const selected = entry.catalogue.selected;
+      const classification = specification.classification;
+      const labels = selected && classification ? classificationLabels(model, selected).get(classification) : null;
+      const classificationDescription = labels?.length === 1 ? labels[0].slice(classification.length + 1) : '';
+      const optionCodes = entry.options.candidate_options.map(({code}) => code);
       const routes = [];
       if (selected && entry.browsing) {
         const seen = new Set();
@@ -80,7 +84,8 @@ export function createCatalogue(imageDb, history, mainDb) {
           });
         }
       }
-      return { disc, model, specification, catalogue: selected, catalogueOptions: entry.catalogue.matches,
+      return { disc, model, specification, classificationDescription, optionCodes,
+        catalogue: selected, catalogueOptions: entry.catalogue.matches,
         referenceStatus: entry.vehicle.reference_status, routes };
     });
     const result = { chassis, vehicles };
