@@ -365,12 +365,12 @@ function showCategories({fromSavedVehicle = false, position = true} = {}) {
   }
   if (!position) return;
   if (!fromSavedVehicle) {
-    positionBrowseTiles(browsePositions.get(null));
+    positionBrowse(browsePositions.get(null));
   } else if (indices.length) {
     const run = diagramRun;
     // The iPhone picker may restore the field's scroll as it dismisses.
     savedCatalogueScroll = setTimeout(() => {
-      if (run === diagramRun && !category) positionBrowseTiles(null, {focus:false});
+      if (run === diagramRun && !category) positionBrowse(null, {focus:false});
     }, 350);
   }
 }
@@ -407,14 +407,15 @@ function showSubgroups(name, indices) {
       }, {code,name:route.subgroupName});
     $('browse-tiles').lastElementChild.disabled = !count;
   }
-  positionBrowseTiles(browsePositions.get(name));
+  positionBrowse(browsePositions.get(name));
 }
 
-function positionBrowseTiles(saved, {focus = !saved} = {}) {
+function positionBrowse(saved, {focus = !saved} = {}) {
   const grid = $('browse-tiles');
   const tiles = grid.children;
-  const start = (tiles[1] ?? tiles[0])?.getBoundingClientRect();
-  const end = (tiles[2] ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
+  const model = browseOwner === 'vehicles' && !category ? $('browse-model') : null;
+  const start = (model ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
+  const end = model ? start : (tiles[2] ?? tiles[1] ?? tiles[0])?.getBoundingClientRect();
   if (!start || !end) return;
   if (focus) $('browse-title').focus({preventScroll:true});
   const height = window.visualViewport?.height ?? window.innerHeight;
