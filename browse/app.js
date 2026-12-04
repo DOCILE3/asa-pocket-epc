@@ -243,7 +243,16 @@ function resetDiagram() {
 function showVehicle({fromSavedVehicle = false} = {}) {
   vehicleIndex = Number($('vehicle').value);
   const v = data.vehicles[vehicleIndex];
-  $('summary').textContent = [v.model, v.specification.classification, v.catalogue, 'Disc ' + v.disc].filter(Boolean).join(' · ');
+  const {classification, exterior, interior, production_code: productionCode} = v.specification;
+  const identity = [v.model, classification].filter(Boolean).join(' · ');
+  const lines = [
+    identity && node('p', identity),
+    v.classificationDescription && node('p', v.classificationDescription),
+    node('p', 'Option · ' + (v.optionCodes?.join(' · ') || '—')),
+    node('p', 'EXT/INT · ' + (exterior || '—') + ' · ' + (interior || '—')),
+    node('p', 'Production date · ' + (productionCode ?? '—')),
+  ];
+  $('summary').replaceChildren(...lines.filter(Boolean));
   $('status').textContent = v.routes.length ? ''
     : v.catalogue ? 'No diagram routes matched the experimental browse rules.' : 'A unique catalogue could not be selected for this vehicle.';
   if (browseOwner === 'vehicles') {
