@@ -32,7 +32,7 @@ export function createCatalogue(imageDb, history, mainDb) {
   const recoveredHotspots = images.prepare(`SELECT pnc,x,y,width,height,'recovered_preview' AS coordinate_layer
     FROM v81_recovered_hotspot WHERE illustration_id=? ORDER BY hotspot_id`);
   const genericRoutes = images.prepare(`SELECT main_group AS "group", subgroup, illustration_id AS illustration,
-    hotspot_source_status, catalogue FROM v81_model_route WHERE model=? ORDER BY source_order`);
+    hotspot_source_status, catalogue, source_offset FROM v81_model_route WHERE model=? ORDER BY source_order`);
   const genericAsset = images.prepare('SELECT illustration_id,width,height FROM illustration_png WHERE illustration_id=?');
   const assetLocations = images.prepare('SELECT disc,path FROM illustration_asset WHERE illustration_id=?');
 
@@ -107,13 +107,69 @@ export function createCatalogue(imageDb, history, mainDb) {
     return images.prepare('SELECT DISTINCT model FROM v81_model_route ORDER BY model').all().map(row => row.model);
   }
 
-  function genericBrowse(model) {
+  function genericSourceRoutes(model) {
     if (!/^[A-Z0-9]{1,12}$/.test(model ?? '')) throw inputError('Choose a model.');
-    const key = 'generic:' + model;
+    return genericRoutes.all(model);
+  }
+
+  function genericClassifications(model) {
+    const catalogues = new Set(genericSourceRoutes(model).map(row => row.catalogue));
+    const choices = new Map();
+    for (const catalogue of catalogues) {
+      for (const [code, labels] of classificationLabels(model, catalogue)) {
+        if (!choices.has(code)) choices.set(code, new Set());
+        for (const label of labels) {
+          if (label !== code) choices.get(code).add(label.slice(code.length + 1));
+        }
+      }
+    }
+    return [...choices].sort(([a], [b]) => a.localeCompare(b)).map(([code, descriptions]) =>
+      [code, descriptions.size ? code + ' · ' + [...descriptions].join(' / ') : code]);
+  }
+
+  function diagramSourceKey(group, subgroup, illustration, offset) {
+    return JSON.stringify([group, subgroup, illustration, offset]);
+  }
+
+  function matchingDiagramSources(model, catalogue, classification) {
+    // Match the original diagram record and respect any subgroup menu restriction on that disc.
+    const records = mainRows(`SELECT disc, kind, main, sub, offset,
+          json_extract(record_json,'$.physical.illustration') AS illustration,
+          (COALESCE(json_array_length(record_json,'$.physical.classes'), 0)=0
+            OR EXISTS (SELECT 1 FROM json_each(g.record_json,'$.physical.classes') WHERE value=?)) AS eligible
+        FROM group_record AS g
+        WHERE disc IN (SELECT disc FROM catalogue_source WHERE catalogue=?)
+          AND catalogue=? AND model=? AND kind IN ('SGROUP','BGROUP')`,
+      classification, catalogue, catalogue, model);
+    const menuKey = ({disc, main, sub}) => JSON.stringify([disc, main, sub]);
+    const menu = new Map();
+    for (const row of records) {
+      if (row.kind === 'SGROUP') {
+        const key = menuKey(row);
+        menu.set(key, menu.get(key) || Boolean(row.eligible));
+      }
+    }
+    const diagrams = records.filter(row => row.kind === 'BGROUP' && row.eligible && menu.get(menuKey(row)) !== false);
+    return new Set(diagrams.map(row => diagramSourceKey(row.main, row.sub, row.illustration, row.offset)));
+  }
+
+  function genericBrowse(model, classification = '') {
+    const key = 'generic:' + JSON.stringify([model, classification]);
     if (history.has(key)) return history.get(key);
+    const sources = genericSourceRoutes(model);
+    const allowed = new Map();
+    if (classification) {
+      for (const catalogue of new Set(sources.map(row => row.catalogue))) {
+        if (classificationLabels(model, catalogue).has(classification)) {
+          allowed.set(catalogue, matchingDiagramSources(model, catalogue, classification));
+        }
+      }
+      if (!allowed.size) throw inputError('Choose a classification for this model.');
+    }
     const byDiagram = new Map();
-    for (const row of genericRoutes.all(model)) {
-      const {group, subgroup, illustration, catalogue, hotspot_source_status: hotspotStatus} = row;
+    for (const row of sources) {
+      const {group, subgroup, illustration, catalogue, source_offset: offset, hotspot_source_status: hotspotStatus} = row;
+      if (classification && !allowed.get(catalogue)?.has(diagramSourceKey(group, subgroup, illustration, offset))) continue;
       const routeKey = [group, subgroup, illustration].join('/');
       if (!byDiagram.has(routeKey)) byDiagram.set(routeKey, {
         group, subgroup, illustration, available:true,
@@ -124,18 +180,18 @@ export function createCatalogue(imageDb, history, mainDb) {
       });
       byDiagram.get(routeKey).sources.push({catalogue, hotspotStatus});
     }
-    const result = {model, routes:[...byDiagram.values()]};
+    const result = {model, classification, routes:[...byDiagram.values()]};
     if (history.size >= 16) history.delete(history.keys().next().value);
     history.set(key, result);
     return result;
   }
 
   function genericRouteFor(query) {
-    const result = genericBrowse(query.get('model'));
+    const result = genericBrowse(query.get('model'), query.get('classification') ?? '');
     const index = query.get('route');
     const selected = /^\d+$/.test(index ?? '') && result.routes[Number(index)];
     if (!selected) throw inputError('This diagram is unavailable.', 404);
-    return selected;
+    return [result, selected];
   }
 
   function mainRows(sql, ...bind) {
@@ -151,13 +207,14 @@ export function createCatalogue(imageDb, history, mainDb) {
     const labels = new Map();
     const entries = mainRows(`SELECT DISTINCT json_extract(item.value,'$.code') AS code, d.text
       FROM vinfo v JOIN json_each(v.record_json,'$.physical.classifications') item
-      JOIN description d ON d.language='GB' AND d.id=json_extract(item.value,'$.description_id')
+      LEFT JOIN description d ON d.language='GB' AND d.id=json_extract(item.value,'$.description_id')
       WHERE v.model=? AND v.catalogue=? ORDER BY code,d.text`, model, catalogue);
     for (const {code, text} of entries) {
-      if (!code || !text?.trim()) continue;
+      if (!code) continue;
       if (!labels.has(code)) labels.set(code, []);
-      labels.get(code).push(code + ' ' + text.trim());
+      if (text?.trim()) labels.get(code).push(code + ' ' + text.trim());
     }
+    for (const [code, names] of labels) if (!names.length) names.push(code);
     return labels;
   }
 
@@ -207,12 +264,12 @@ export function createCatalogue(imageDb, history, mainDb) {
 
   function diagram(query) {
     if (query.has('model')) {
-      const route = genericRouteFor(query);
+      const [result, route] = genericRouteFor(query);
       const asset = genericAsset.get(route.illustration);
       if (!asset) throw inputError('This diagram is unavailable.', 404);
       const markers = genericMarkers(route);
       return {...asset, hotspots:validHotspots(markers),
-        references:diagramReferences(markers, genericBrowse(query.get('model')).routes, route)};
+        references:diagramReferences(markers, result.routes, route)};
     }
     const [result, selected] = routeFor(query);
     const asset = selected.recovered
@@ -225,8 +282,7 @@ export function createCatalogue(imageDb, history, mainDb) {
   }
 
   function genericParts(query) {
-    const route = genericRouteFor(query);
-    const model = query.get('model');
+    const [{model, classification}, route] = genericRouteFor(query);
     const pnc = query.get('pnc');
     if (!validHotspots(genericMarkers(route)).some(row => row.pnc === pnc))
       throw inputError('Choose a hotspot on this diagram.');
@@ -246,13 +302,16 @@ export function createCatalogue(imageDb, history, mainDb) {
     }
     const labelsByCatalogue = new Map();
     const relationships = Object.create(null);
-    const parts = rows.map(row => {
+    const parts = [];
+    for (const row of rows) {
       const {part_number:partNumber, supply_condition:supply, classifications_json:codes, ...application} = row;
+      const rawClasses = JSON.parse(codes ?? '[]') ?? [];
+      if (classification && rawClasses.length && !rawClasses.includes(classification)) continue;
       if (!labelsByCatalogue.has(row.catalogue)) {
         labelsByCatalogue.set(row.catalogue, classificationLabels(model, row.catalogue));
       }
       const labels = labelsByCatalogue.get(row.catalogue);
-      const classifications = [...new Set((JSON.parse(codes ?? '[]') ?? []).flatMap(code => labels.get(code) ?? [code]))];
+      const classifications = [...new Set(rawClasses.flatMap(code => labels.get(code) ?? [code]))];
       const masked = supply === 'NS' || partNumber === '*';
       const key = !masked && /^[A-Z0-9]{1,17}$/.test(partNumber) ? partNumber : null;
       if (key && !Object.hasOwn(relationships, key)) {
@@ -260,7 +319,7 @@ export function createCatalogue(imageDb, history, mainDb) {
         relationships[key] = evidence.status === 'not_found' ? null : evidence;
       }
       const evidence = relationships[key];
-      return {
+      parts.push({
         ...application,
         part_number:partNumber,
         classifications,
@@ -269,9 +328,9 @@ export function createCatalogue(imageDb, history, mainDb) {
         relationship_key:key,
         immediate_replacement:evidence?.pbook_immediate ?? null,
         source_row:{pbook:evidence?.records?.[key]?.pbook},
-      };
-    });
-    return {model, pnc, partName:pncName(pnc), rows:parts, relationships};
+      });
+    }
+    return {model, classification, pnc, partName:pncName(pnc), rows:parts, relationships};
   }
 
   function image(id) {
@@ -298,5 +357,5 @@ export function createCatalogue(imageDb, history, mainDb) {
   }
 
 
-  return {browse,diagram,image,subgroupThumbnail,resolveParts,genericModels,genericBrowse,genericParts};
+  return {browse,diagram,image,subgroupThumbnail,resolveParts,genericModels,genericClassifications,genericBrowse,genericParts};
 }

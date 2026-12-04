@@ -428,7 +428,9 @@ function positionBrowse(saved, {focus = !saved} = {}) {
 }
 
 function routeParams(index = routeIndex) {
-  if (browseOwner === 'generic') return {model:genericResult.model, route:index};
+  if (browseOwner === 'generic') {
+    return {model:genericResult.model, classification:genericResult.classification, route:index};
+  }
   return { chassis: data.chassis, vehicle: vehicleIndex, route: index };
 }
 
@@ -741,11 +743,12 @@ function appendPartTable(section, parts) {
   section.append(wrap);
 }
 
-function renderGenericParts({model, pnc, partName, rows}) {
+function renderGenericParts({model, classification, pnc, partName, rows}) {
   const section = $('parts');
   renderPartHeading(section, {model, pnc, partName});
   if (!rows.length) {
-    section.append(node('p', 'No catalogue part records for this model and subgroup.'));
+    section.append(node('p', classification ? 'No catalogue part records match the selected classification.' :
+      'No catalogue part records for this model and subgroup.'));
     return;
   }
   section.append(node('p', 'Model-level catalogue records. Verify fitment before ordering.'));
@@ -928,19 +931,52 @@ function clearGenericResult() {
   $('generic-status').textContent = '';
 }
 
-$('generic-form').addEventListener('reset', clearGenericResult);
-$('generic-model').addEventListener('change', clearGenericResult);
+function resetGenericClassification() {
+  const select = $('generic-classification');
+  options(select, [['', 'Any']]);
+  select.disabled = true;
+  $('generic-submit').disabled = $('generic-model').disabled;
+}
+
+$('generic-form').addEventListener('reset', () => {
+  clearGenericResult();
+  resetGenericClassification();
+});
+$('generic-model').addEventListener('change', async event => {
+  clearGenericResult();
+  resetGenericClassification();
+  const model = event.target.value;
+  if (!model) return;
+  const run = genericRun;
+  $('generic-submit').disabled = true;
+  $('generic-status').textContent = 'Loading classifications…';
+  try {
+    const choices = await get('/api/generic/classifications', {model});
+    if (run !== genericRun) return;
+    options($('generic-classification'), [['', 'Any'], ...choices]);
+    $('generic-classification').disabled = !choices.length;
+    $('generic-status').textContent = '';
+  } catch (error) {
+    if (run === genericRun) $('generic-status').textContent = 'Could not load classifications. You can still browse all classifications.';
+  } finally {
+    if (run === genericRun) $('generic-submit').disabled = false;
+  }
+});
+$('generic-classification').addEventListener('change', clearGenericResult);
 $('generic-form').addEventListener('submit', async event => {
   event.preventDefault();
   const model = $('generic-model').value;
+  const classification = $('generic-classification').value;
+  if ($('generic-submit').disabled) return;
   clearGenericResult();
   const run = genericRun;
   $('generic-status').textContent = 'Loading catalogue…';
   try {
-    const result = await get('/api/generic/browse', {model});
+    const result = await get('/api/generic/browse', {model, classification});
     if (run !== genericRun) return;
     genericResult = result;
-    $('generic-status').textContent = result.routes.length ? '' : 'No diagrams found for ' + model + '.';
+    $('generic-status').textContent = result.routes.length ? '' :
+      'No diagrams found for ' + [model, classification].filter(Boolean).join(' · ') + '.';
     if (browseOwner === 'generic' && result.routes.length) {
       $('workspace').hidden = false;
       showCategories({position:!$('panel-generic').hidden});
