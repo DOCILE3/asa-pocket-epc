@@ -26,7 +26,6 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 .generic-fields select:disabled { opacity:.65; }
 .clear-search { background:#b71925; }
 #generic-status:empty { display:none; }
-#panel-generic .workspace { margin-top:1rem; }
 #save-vehicle { margin-top:.75rem; }
 #vehicle-name { text-transform:none; margin-bottom:.5rem; }
 #edit-saved-vehicle { margin-bottom:1rem; }
@@ -35,8 +34,7 @@ button { cursor:pointer; }
 form button { background:#ba242b; border-color:#dc464c; font-weight:700; }
 button:hover,button[aria-pressed="true"] { border-color:#ff7779; }
 :focus-visible { outline:2px solid #ffc682; outline-offset:2px; }
-.workspace { min-width:0; }
-.browse,.drawing { padding:1rem; border:1px solid #363e49; border-radius:.7rem; background:#1a2027; }
+.workspace { min-width:0; margin-top:1rem; }
 .part-summary { display:grid; grid-template-columns:minmax(8rem,14rem) minmax(0,1fr); gap:1rem; align-items:center; margin:1rem 0; padding:1rem; border:1px solid #46515f; border-radius:.7rem; background:#232e38; }
 .part-summary-preview { display:grid; place-items:center; min-height:5rem; aspect-ratio:294/162; overflow:hidden; background:#14191f; }
 .part-summary-thumbnail { display:block; width:100%; height:100%; object-fit:contain; }

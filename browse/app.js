@@ -458,7 +458,7 @@ async function showDiagram(nextPage, position) {
     activeDiagram = diagram;
     $('diagram').width = diagram.width;
     $('diagram').height = diagram.height;
-    $('stage').style.setProperty('--fit-width', `calc(68svh * ${diagram.width / diagram.height})`);
+    $('stage').style.setProperty('--fit-width', `calc(76svh * ${diagram.width / diagram.height})`);
     $('diagram').alt = 'Parts diagram ' + route.illustration;
     if (src) {
       $('diagram').dataset.url = src;
