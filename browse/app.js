@@ -6,6 +6,7 @@ let data, vehicleIndex = 0, routeIndex, activeDiagram;
 let searchRun = 0, diagramRun = 0, partsRun = 0;
 let savedCatalogueScroll;
 let series = [], page = 0, returnTile, swipe, slideTimer;
+const referenceHistory = [];
 const adjacent = new Map();
 const browsePositions = new Map();
 let category, categoryTileName, subgroupPosition, partsPosition, centerOnOpen = false;
@@ -299,6 +300,7 @@ function addTile(label, detail, indices, open) {
 const subgroupKey = route => route.group + '-' + route.subgroup;
 
 function resetCatalogueView() {
+  referenceHistory.length = 0;
   resetDiagram();
   clearTiles();
   browsePositions.clear();
@@ -312,6 +314,7 @@ function resetCatalogueView() {
 }
 
 function showCategories({fromSavedVehicle = false, position = true} = {}) {
+  referenceHistory.length = 0;
   resetDiagram();
   centerOnOpen = false;
   $('diagram-viewer').closest('.drawing').style.removeProperty('--center-room');
@@ -370,6 +373,7 @@ function showSubgroups(name, indices) {
         if (!count) return;
         returnTile = button;
         subgroupPosition = { ...pagePosition(), tileTop:button.getBoundingClientRect().top };
+        referenceHistory.length = 0;
         series = available;
         centerOnOpen = true;
         $('workspace').querySelector('.browse').hidden = true;
@@ -442,6 +446,7 @@ async function showDiagram(nextPage, position) {
   const route = routesForVehicle()[index];
   routeIndex = index;
   $('diagram-title').textContent = route.illustration;
+  $('back-to-diagrams').textContent = referenceHistory.length ? '‹ Back to previous diagram' : '‹ Back to subgroups';
   $('diagram-navigation').hidden = series.length < 2;
   $('diagram-count').textContent = `Diagram ${page + 1} of ${series.length}`;
   $('previous-diagram').disabled = page === 0;
@@ -464,17 +469,26 @@ async function showDiagram(nextPage, position) {
     if(run!==diagramRun)return;
     $('diagram-viewer').hidden = false;
     loadAdjacent(run);
-    const markers = diagram.hotspots.map(h => {
+    const markers = [...(diagram.references ?? []), ...diagram.hotspots].map(h => {
       const button = node('button', '');
       button.type = 'button';
-      button.title = 'PNC ' + h.pnc;
-      button.setAttribute('aria-label', 'Look up PNC ' + h.pnc);
-      button.dataset.pnc = h.pnc;
+      if (h.targets) {
+        const code = h.group + '-' + h.subgroup;
+        const label = h.targets.length ? 'Open REF ' + code : 'REF ' + code + ' unavailable';
+        button.className = 'diagram-reference';
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.addEventListener('click', () => followReference(h));
+      } else {
+        button.title = 'PNC ' + h.pnc;
+        button.setAttribute('aria-label', 'Look up PNC ' + h.pnc);
+        button.dataset.pnc = h.pnc;
+        button.addEventListener('click', () => showParts(h.pnc));
+      }
       button.style.left = h.x / diagram.width * 100 + '%';
       button.style.top = h.y / diagram.height * 100 + '%';
       button.style.width = h.width / diagram.width * 100 + '%';
       button.style.height = h.height / diagram.height * 100 + '%';
-      button.addEventListener('click', () => showParts(h.pnc));
       return button;
     });
     $('overlays').replaceChildren(...markers);
@@ -482,7 +496,8 @@ async function showDiagram(nextPage, position) {
     options($('callout'), [['', 'Select a PNC'], ...allPncs.map(pnc => [pnc, pnc])]);
     $('callout').hidden = $('callout-label').hidden = !allPncs.length;
     $('diagram-status').textContent = (diagram.recovered ? 'Recovered illustration preview · ' : '') +
-      (markers.length ? 'Select a highlighted callout or choose a PNC below.' : 'No recorded hotspots on this diagram.');
+      (allPncs.length ? 'Select a highlighted callout or choose a PNC below.'
+        : markers.length ? 'Select a highlighted reference to open its diagram.' : 'No recorded hotspots on this diagram.');
     if (centerOnOpen) {
       centerOnOpen = false;
       requestAnimationFrame(() => {
@@ -509,7 +524,28 @@ async function showDiagram(nextPage, position) {
   }
 }
 
-function backToSubgroups() {
+function followReference({group, subgroup, targets}) {
+  if (!targets.length) {
+    $('diagram-status').textContent = 'REF ' + group + '-' + subgroup + ' is unavailable in this catalogue selection.';
+    return;
+  }
+  referenceHistory.push({series,page,position:pagePosition()});
+  adjacent.clear();
+  drawingPanel.style.removeProperty('--center-room');
+  series = [...targets].sort((a, b) => routesForVehicle()[a].illustration.localeCompare(routesForVehicle()[b].illustration));
+  centerOnOpen = true;
+  showDiagram(0);
+}
+
+function backFromDiagram() {
+  const reference = referenceHistory.pop();
+  if (reference) {
+    adjacent.clear();
+    series = reference.series;
+    centerOnOpen = false;
+    showDiagram(reference.page, reference.position);
+    return;
+  }
   const tile = returnTile;
   const position = subgroupPosition;
   centerOnOpen = false;
@@ -594,7 +630,7 @@ drawingPanel.addEventListener('touchend', event => {
   if (!gesture?.horizontal) return;
   if (Math.abs(gesture.dx) < Math.min(64, drawingPanel.clientWidth / 5)) { finishSlide(0); return; }
   if (event.cancelable) event.preventDefault();
-  if (gesture.dx > 0 && (page === 0 || !gesture.onImage)) { backToSubgroups(); return; }
+  if (gesture.dx > 0 && (page === 0 || !gesture.onImage)) { backFromDiagram(); return; }
   const next = page + (gesture.dx > 0 ? -1 : 1);
   if (next < 0 || next >= series.length) { finishSlide(0); return; }
   moveDiagram(next - page);
@@ -781,7 +817,7 @@ browsePanel.addEventListener('touchend', event => {
 browsePanel.addEventListener('touchcancel', () => { categorySwipe = undefined; });
 
 $('back-to-categories').addEventListener('click', backToCategories);
-$('back-to-diagrams').addEventListener('click', backToSubgroups);
+$('back-to-diagrams').addEventListener('click', backFromDiagram);
 $('previous-diagram').addEventListener('click', () => moveDiagram(-1));
 $('next-diagram').addEventListener('click', () => moveDiagram(1));
 $('parts-dialog').addEventListener('close', () => {
