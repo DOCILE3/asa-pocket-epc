@@ -259,9 +259,9 @@ const thumbnailObserver = new IntersectionObserver(entries => {
   for (const {target, isIntersecting} of entries) {
     if (!isIntersecting) continue;
     thumbnailObserver.unobserve(target);
+    if (!target.isConnected) continue;
     const img = target.querySelector('img');
     loadImage(img, img.dataset.illustration, () => img.isConnected)
-      .then(() => { if (img.isConnected) img.hidden = false; })
       .catch(() => {});
   }
 });
@@ -276,9 +276,10 @@ function clearTiles() {
   $('browse-tiles').replaceChildren();
 }
 
-function addTile(label, detail, indices, open) {
+function addTile(label, detail, indices, open, subgroup) {
   const button = node('button', '');
   button.type = 'button';
+  const title = node('strong', label);
   const thumbnail = indices.map(index => routesForVehicle()[index].thumbnail).find(Boolean);
   const preview = node('span', '');
   preview.className = 'tile-preview';
@@ -287,11 +288,25 @@ function addTile(label, detail, indices, open) {
     img.alt = '';
     img.hidden = true;
     img.dataset.illustration = thumbnail;
-    img.addEventListener('error', () => { img.hidden = true; });
+    // Compact subgroup artwork encodes the printed group and subgroup in its ID.
+    const compact = thumbnail.match(/^1(\d{2})_(\d{3})[A-Z0-9]*K$/);
+    const matches = subgroup?.name && compact && subgroup.code === compact[1] + '-' + compact[2];
+    img.addEventListener('load', () => {
+      if (!img.isConnected) return;
+      img.hidden = false;
+      if (matches) {
+        title.textContent = subgroup.name;
+        img.alt = subgroup.code;
+      }
+    });
+    img.addEventListener('error', () => {
+      img.hidden = true;
+      title.textContent = label;
+    });
     preview.append(img);
     thumbnailObserver.observe(preview);
   }
-  button.append(preview, node('strong', label), node('small', detail));
+  button.append(preview, title, node('small', detail));
   button.addEventListener('click', () => open(button));
   $('browse-tiles').append(button);
   return button;
@@ -380,7 +395,7 @@ function showSubgroups(name, indices) {
         $('workspace').querySelector('.drawing').hidden = false;
         showDiagram(0);
         focusHeading('diagram-title');
-      });
+      }, {code,name:route.subgroupName});
     $('browse-tiles').lastElementChild.disabled = !count;
   }
   positionBrowseTiles(browsePositions.get(name));
