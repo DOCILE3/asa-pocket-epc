@@ -469,7 +469,7 @@ async function showDiagram(nextPage, position) {
   const run = diagramRun;
   const route = routesForVehicle()[index];
   routeIndex = index;
-  $('diagram-title').textContent = route.illustration;
+  $('diagram-title').textContent = route.subgroupName?.trim() || subgroupKey(route);
   $('back-to-diagrams').textContent = referenceHistory.length ? '‹ Back to previous diagram' : '‹ Back to subgroups';
   $('diagram-navigation').hidden = series.length < 2;
   $('diagram-count').textContent = `Diagram ${page + 1} of ${series.length}`;
