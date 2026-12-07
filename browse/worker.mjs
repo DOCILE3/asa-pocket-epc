@@ -126,7 +126,7 @@ async function dispatch(request){
           case '/api/status': return {main:main.manifest.size,companion:companion.manifest.size};
           case '/api/browse': return service.browse(query.get('chassis'));
           case '/api/generic/models': return service.genericModels();
-          case '/api/generic/classifications': return service.genericClassifications(query.get('model'), service.genericScope(query));
+          case '/api/generic/classifications': return service.genericClassifications(query);
           case '/api/generic/browse': return service.genericBrowse(query.get('model'), query.get('classification') ?? '', service.genericScope(query));
           case '/api/generic/parts': return service.genericParts(query);
           case '/api/subgroup-thumbnail': return service.subgroupThumbnail(query.get('group')??'',query.get('subgroup')??'');
