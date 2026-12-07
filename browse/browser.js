@@ -34,29 +34,6 @@ export function releaseImage(img){
   img.removeAttribute('src');
 }
 
-const storage=document.getElementById('catalogue-storage');
-export async function refreshDatabaseStatus() {
-  try {
-    await get('/api/status');
-    storage.textContent='Both installed databases are ready.';
-    document.getElementById('storage-links').hidden=true;
-  } catch(e) {
-    storage.textContent=e.message;
-    document.getElementById('storage-links').hidden=false;
-  }
-}
-refreshDatabaseStatus();
-
-
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>{});
-  navigator.serviceWorker.addEventListener('message',({data})=>{
-    if(data?.type==='asa-browse-cached')document.getElementById('offline-shell').textContent='Browse page cached for offline use.';
-  });
-  const tellWorker=()=>{
-    const controller=navigator.serviceWorker.controller;
-    if(controller?.scriptURL===new URL('./sw.js',document.baseURI).href)controller.postMessage('cache-status');
-  };
-  navigator.serviceWorker.addEventListener('controllerchange',tellWorker);
-  tellWorker();
 }

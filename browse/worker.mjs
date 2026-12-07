@@ -150,7 +150,6 @@ async function dispatch(request){
         const service=createCatalogue(images,history,mainDb);
         const query=queryFor(request);
         switch(request.path){
-          case '/api/status': return {main:main.manifest.size,companion:companion.manifest.size};
           case '/api/browse': return service.browse(query.get('chassis'));
           case '/api/generic/models': return service.genericModels();
           case '/api/generic/classifications': return service.genericClassifications(query);
