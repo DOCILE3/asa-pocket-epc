@@ -16,10 +16,10 @@ const specs=[
 const history=new Map();
 let sqlite;
 
-async function committedFile(root,spec) {
+async function committedFile(root,spec,existingDirectory) {
   let dir,file,log;
   try{
-    dir=await root.getDirectoryHandle(spec.dir);
+    dir=existingDirectory??await root.getDirectoryHandle(spec.dir);
     file=await dir.getFileHandle(spec.file);
     log=await (await dir.getFileHandle('checkpoints.bin')).getFile();
   }catch(e){
@@ -57,13 +57,19 @@ function queryFor(request){
 }
 
 async function dataPackStatus(root,spec) {
-  let handle;
+  let directory,handle;
   try {
-    const file=await committedFile(root,spec);
+    directory=await root.getDirectoryHandle(spec.dir);
+    const file=await committedFile(root,spec,directory);
     handle=await file.createSyncAccessHandle();
-    return handle.getSize()===spec.manifest.size ? 'Stored on this device' : 'Stored file size is incorrect. Check the import.';
+    return {
+      hasCopy:true,
+      status:handle.getSize()===spec.manifest.size ? 'Stored on this device' : 'Stored file size is incorrect. Check the import.',
+    };
   } catch(error) {
-    return error.message || 'Could not check storage.';
+    const status=!directory && error.name==='NotFoundError' ? 'No data pack imported on this device.'
+      : error.message || 'Could not check storage.';
+    return {hasCopy:Boolean(directory),status};
   } finally {
     handle?.close();
   }
@@ -75,7 +81,7 @@ async function dispatch(request){
   if(request.path==='/api/data-pack-status'){
     const root=await navigator.storage.getDirectory();
     return Promise.all(specs.map(spec=>navigator.locks.request(spec.dir,async()=>({
-      name:spec.name,status:await dataPackStatus(root,spec),
+      name:spec.name,...await dataPackStatus(root,spec),
     }))));
   }
   // Importers take the same named locks. Always acquire them in this order.

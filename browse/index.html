@@ -22,7 +22,7 @@
 <section id="panel-vehicles" class="search tab-panel" role="tabpanel" aria-labelledby="tab-vehicles" tabindex="0">
   <h1>Vehicles</h1>
   <p id="catalogue-storage" role="status">Checking installed databases…</p>
-  <p id="storage-links" hidden><a href="../catalogue-import/">Main catalogue</a> · <a href="../import/">Illustration companion</a></p>
+  <p id="storage-links" hidden><button id="open-data-pack-settings" type="button">Open data pack settings</button></p>
   <p id="offline-shell" role="status"></p>
   <div id="saved-vehicles" class="saved-vehicles">
     <label for="saved-chassis">Saved vehicles</label>
@@ -129,15 +129,29 @@
     </section>
   </section>
   <section id="settings-data" role="tabpanel" aria-labelledby="settings-data-tab" hidden>
-    <section>
+    <section data-data-pack="catalogue">
       <h2>Main Catalogue</h2>
-      <p id="settings-catalogue-status" class="settings-info" role="status">Checking storage…</p>
-      <a class="settings-link" href="../catalogue-import/">Import or manage main catalogue</a>
+      <p id="settings-catalogue-status" class="settings-info" role="status" data-pack-status>Checking storage…</p>
+      <div class="settings-pack-actions">
+        <button type="button" data-pack-import aria-label="Import Data Pack for Main Catalogue">Import Data Pack</button>
+        <button type="button" data-pack-remove aria-label="Remove Data Pack for Main Catalogue" disabled>Remove Data Pack</button>
+        <button type="button" data-pack-pause hidden>Pause import</button>
+      </div>
+      <input type="file" aria-label="Choose main catalogue file" hidden>
+      <progress aria-label="Main Catalogue import progress" hidden></progress>
+      <p class="settings-import-status" role="status" data-pack-progress></p>
     </section>
-    <section>
+    <section data-data-pack="illustrations">
       <h2>Illustration Companion</h2>
-      <p id="settings-illustrations-status" class="settings-info" role="status">Checking storage…</p>
-      <a class="settings-link" href="../import/">Import or manage illustration companion</a>
+      <p id="settings-illustrations-status" class="settings-info" role="status" data-pack-status>Checking storage…</p>
+      <div class="settings-pack-actions">
+        <button type="button" data-pack-import aria-label="Import Data Pack for Illustration Companion">Import Data Pack</button>
+        <button type="button" data-pack-remove aria-label="Remove Data Pack for Illustration Companion" disabled>Remove Data Pack</button>
+        <button type="button" data-pack-pause hidden>Pause import</button>
+      </div>
+      <input type="file" aria-label="Choose illustration companion file" hidden>
+      <progress aria-label="Illustration Companion import progress" hidden></progress>
+      <p class="settings-import-status" role="status" data-pack-progress></p>
     </section>
     <section>
       <h2>Saved vehicles</h2>

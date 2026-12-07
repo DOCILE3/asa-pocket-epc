@@ -1,6 +1,7 @@
-import {get,loadImage,releaseImage} from './browser.js';
+import {get,loadImage,releaseImage,refreshDatabaseStatus} from './browser.js';
 import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-name-filters.mjs';
 import {setAppearance} from '../appearance.js';
+import {initDataPackSettings} from './settings-data-packs.js';
 const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
 
@@ -155,6 +156,17 @@ function renderSavedVehicles() {
 
 const settingsTabs = [...$('settings-page').querySelectorAll('[role="tab"]')];
 let settingsReturnPosition;
+const refreshPackStatus = initDataPackSettings(async action => {
+  if (action === 'clear') {
+    genericModels = undefined;
+    $('generic-vehicle').disabled = true;
+    $('generic-form').reset();
+    $('clear-chassis').click();
+    $('find-part-form').reset();
+  }
+  await refreshDatabaseStatus();
+  if (action === 'import' && !$('panel-generic').hidden) loadGenericModels();
+});
 
 function selectSettingsTab(tab) {
   for (const choice of settingsTabs) {
@@ -164,17 +176,6 @@ function selectSettingsTab(tab) {
     $(choice.getAttribute('aria-controls')).hidden = !active;
   }
   if (tab.id === 'settings-data-tab') refreshPackStatus();
-}
-
-async function refreshPackStatus() {
-  const statuses = new Map(['catalogue', 'illustrations'].map(name => [name, $(`settings-${name}-status`)]));
-  for (const status of statuses.values()) status.textContent = 'Checking storage…';
-  try {
-    const packs = await get('/api/data-pack-status');
-    for (const {name, status} of packs) statuses.get(name).textContent = status;
-  } catch {
-    for (const status of statuses.values()) status.textContent = 'Could not check storage on this device.';
-  }
 }
 
 function showSettings(open) {
@@ -193,6 +194,10 @@ function showSettings(open) {
 }
 
 $('open-settings').addEventListener('click', () => showSettings($('settings-page').hidden));
+$('open-data-pack-settings').addEventListener('click', () => {
+  showSettings(true);
+  selectSettingsTab($('settings-data-tab'));
+});
 $('close-settings').addEventListener('click', () => showSettings(false));
 for (const [index, tab] of settingsTabs.entries()) {
   tab.addEventListener('click', () => selectSettingsTab(tab));
@@ -1047,14 +1052,18 @@ async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
 async function loadGenericModels() {
   if (genericModels) return;
   $('generic-status').textContent = 'Loading models…';
-  genericModels = get('/api/generic/models');
+  const pendingModels = get('/api/generic/models');
+  genericModels = pendingModels;
   try {
-    genericModels = new Set(await genericModels);
+    const models = await pendingModels;
+    if (genericModels !== pendingModels) return;
+    genericModels = new Set(models);
     const vehicles = [...new Set(vehicleEntries.filter(entry => genericModels.has(entry.model)).map(entry => entry.vehicle))].sort();
     options($('generic-vehicle'), [['', 'Choose vehicle'], ...vehicles.map(name => [name, name])]);
     $('generic-vehicle').disabled = !vehicles.length;
     $('generic-status').textContent = vehicles.length ? '' : 'No models are available in the illustration companion.';
   } catch (error) {
+    if (genericModels !== pendingModels) return;
     genericModels = undefined;
     $('generic-status').textContent = error.message;
   }
