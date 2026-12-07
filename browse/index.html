@@ -88,12 +88,11 @@
   <p>Browse parts by model without a chassis number.</p>
   <form id="generic-form">
     <div class="generic-fields">
-      <label>Model<select id="generic-model" required disabled><option value="">Choose model</option></select></label>
+      <label>Vehicle Name<select id="generic-vehicle" required disabled><option value="">Choose vehicle</option></select></label>
+      <label>Sub Vehicle Name<select id="generic-sub-vehicle" disabled><option value="">Any</option></select></label>
+      <label>Year<select id="generic-year" disabled><option value="">Any</option></select></label>
+      <label>Model Code<select id="generic-model" disabled><option value="">Any</option></select></label>
       <label>Classification<select id="generic-classification" disabled><option value="">Any</option></select></label>
-      <label>Date<select disabled><option>Any</option></select></label>
-      <label>Option<select disabled><option>Any</option></select></label>
-      <label>Interior<select disabled><option>Any</option></select></label>
-      <label>Exterior<select disabled><option>Any</option></select></label>
     </div>
     <div class="input-row">
       <button id="generic-submit" disabled>Browse selection</button>
@@ -102,6 +101,7 @@
   </form>
   <p id="generic-status" role="status"></p>
   <div id="generic-summary" class="search-summary"></div>
+  <div id="generic-model-results" class="input-row" aria-label="Matching model catalogues" hidden></div>
 </section>
 <dialog id="parts-dialog" aria-label="Parts candidates">
   <form method="dialog"><button aria-label="Close parts">Close</button></form>
