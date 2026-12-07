@@ -1,4 +1,6 @@
 export default {
+  "filename": "ASA_Independent_v0.09.5_illustrations_v8.1.sqlite",
+  "version": "v8.1",
   "size": 1004634112,
   "blockSize": 8388608,
   "sha256": "d7e8b807dbc53314e96aea2386a00075ae7b5fa7ce7fe1764853d7eb561df8a6",

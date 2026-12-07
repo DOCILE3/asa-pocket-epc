@@ -62,9 +62,11 @@ async function dataPackStatus(root,spec) {
     directory=await root.getDirectoryHandle(spec.dir);
     const file=await committedFile(root,spec,directory);
     handle=await file.createSyncAccessHandle();
+    const installed=handle.getSize()===spec.manifest.size;
     return {
       hasCopy:true,
-      status:handle.getSize()===spec.manifest.size ? 'Stored on this device' : 'Stored file size is incorrect. Check the import.',
+      installed,
+      status:installed ? 'Stored on this device' : 'Stored file size is incorrect. Check the import.',
     };
   } catch(error) {
     const status=!directory && error.name==='NotFoundError' ? 'No data pack imported on this device.'

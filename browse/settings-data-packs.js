@@ -3,8 +3,8 @@ import catalogue from '../catalogue-import/manifest.mjs';
 import illustrations from '../import/manifest.mjs';
 
 const sources = {
-  catalogue: {size:catalogue.size, worker:new URL('../catalogue-import/import-worker.mjs', import.meta.url)},
-  illustrations: {size:illustrations.size, worker:new URL('../import/import-worker.mjs', import.meta.url)},
+  catalogue: {manifest:catalogue, worker:new URL('../catalogue-import/import-worker.mjs', import.meta.url)},
+  illustrations: {manifest:illustrations, worker:new URL('../import/import-worker.mjs', import.meta.url)},
 };
 const formatSize = bytes => `${(bytes / 1048576).toFixed(0)} MiB`;
 
@@ -36,9 +36,17 @@ export function initDataPackSettings(onChange) {
     try {
       const statuses = await get('/api/data-pack-status');
       if (run !== statusRun) return;
-      for (const {name, status, hasCopy} of statuses) {
+      for (const {name, status, hasCopy, installed} of statuses) {
         const pack = packs.get(name);
         pack.status.textContent = status;
+        if (installed) {
+          const {filename, version, size} = sources[name].manifest;
+          const label = document.createElement('strong');
+          label.className = 'settings-pack-filename';
+          label.textContent = filename;
+          pack.status.prepend(label);
+          pack.status.append(` · ${version} · ${formatSize(size)}`);
+        }
         pack.hasCopy = hasCopy;
       }
     } catch {
@@ -105,7 +113,7 @@ export function initDataPackSettings(onChange) {
   }
 
   for (const [name, pack] of packs) {
-    pack.progress.max = sources[name].size;
+    pack.progress.max = sources[name].manifest.size;
     pack.importButton.addEventListener('click', () => pack.input.click());
     pack.input.addEventListener('change', () => {
       const file = pack.input.files[0];
