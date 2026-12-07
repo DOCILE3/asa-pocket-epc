@@ -106,7 +106,7 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 
 :root[data-appearance="light"] { color-scheme:light; }
 :root[data-appearance="system"] { color-scheme:light dark; }
-#open-settings { font-size:1.42rem; display:grid; place-items:center; width:2.75rem; min-height:2.75rem; padding:0; }
+#open-settings { display:grid; place-items:center; width:2.75rem; min-height:2.75rem; padding:0; }
 #settings-page { max-width:39rem; margin-inline:auto; }
 #settings-title { margin-top:1rem; }
 .settings-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-bottom:1px solid light-dark(#b7c3ce,#363e49); margin-bottom:1rem; }
