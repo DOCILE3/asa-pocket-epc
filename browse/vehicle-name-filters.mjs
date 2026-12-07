@@ -53,7 +53,8 @@ export const vehicleEntries = rows.flatMap(([name, subVehicle, catalogue, model,
     const base = {catalogue, model, start, end};
     if (sedans) {
       return ['Lancer', 'Mirage'].map((vehicle, index) => ({
-        ...base, vehicle, subVehicle:'Sedan', classes:sedans[index], shared:false,
+        ...base, vehicle, subVehicle:vehicle === 'Lancer' ? 'Lancer' : 'Sedan',
+        classes:sedans[index], shared:false,
       })).filter(entry => entry.classes.length);
     }
     const label = drivingSchoolModels.has(model) ? 'Driving School' : name;
@@ -63,7 +64,8 @@ export const vehicleEntries = rows.flatMap(([name, subVehicle, catalogue, model,
   }
   const shared = sharedFamilies.has(name);
   const families = sharedFamilies.get(name) ?? vehicleFamilies.get(name) ?? [name];
-  const label = families[0] !== name || familyBases.has(name) ? name : subVehicle;
+  let label = families[0] !== name || familyBases.has(name) ? name : subVehicle;
+  if (name === 'Mirage' && subVehicle === 'Mirage 4Door Sedan') label = 'Sedan';
   return families.map(vehicle => ({vehicle, subVehicle:label, catalogue, model, start, end, classes, shared}));
 });
 
