@@ -17,7 +17,6 @@ export function initDataPackSettings(onChange) {
       message:section.querySelector('[data-pack-progress]'),
       importButton:section.querySelector('[data-pack-import]'),
       removeButton:section.querySelector('[data-pack-remove]'),
-      pauseButton:section.querySelector('[data-pack-pause]'),
       input:section.querySelector('input[type=file]'),
       progress:section.querySelector('progress'),
       hasCopy:false,
@@ -65,8 +64,6 @@ export function initDataPackSettings(onChange) {
     function finish(message, changed = false) {
       worker?.terminate();
       worker = undefined;
-      pack.pauseButton.hidden = true;
-      pack.pauseButton.disabled = false;
       pack.message.textContent = message;
       if (changed && !importing) pack.hasCopy = false;
       updateButtons();
@@ -77,7 +74,6 @@ export function initDataPackSettings(onChange) {
     try {
       worker = new Worker(sources[name].worker, {type:'module'});
       updateButtons();
-      pack.pauseButton.hidden = !importing;
       worker.onmessage = ({data}) => {
         if (data.type === 'progress') {
           pack.progress.value = data.bytes;
@@ -96,7 +92,7 @@ export function initDataPackSettings(onChange) {
         }
         pack.progress.value = result.bytes;
         if (result.ready) finish('Data pack imported and verified.', true);
-        else finish(`Import paused at ${formatSize(result.bytes)}. Select the same file to resume.`);
+        else finish(`Import stopped at ${formatSize(result.bytes)}. Select the same file to resume.`);
       };
       worker.onerror = () => finish(importing
         ? 'Import stopped. Select the same file to resume from the last saved checkpoint.'
@@ -117,11 +113,6 @@ export function initDataPackSettings(onChange) {
       if (file) run(name, 'import', file);
     });
     pack.removeButton.addEventListener('click', () => run(name, 'clear'));
-    pack.pauseButton.addEventListener('click', () => {
-      pack.pauseButton.disabled = true;
-      pack.message.textContent = 'Pausing at the next checkpoint…';
-      worker?.postMessage({action:'pause'});
-    });
   }
   return refresh;
 }
