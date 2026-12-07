@@ -29,6 +29,7 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 .generic-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-bottom:.75rem; }
 .generic-fields select { display:block; width:100%; min-width:0; margin-top:.25rem; }
 .generic-fields select:disabled { opacity:.65; }
+.generic-shared-note { margin:0 0 .75rem; color:#bac4cf; font-size:.9rem; }
 .clear-search { background:#b71925; }
 #generic-status:empty { display:none; }
 #save-vehicle { margin-top:.75rem; }
