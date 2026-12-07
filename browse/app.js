@@ -13,6 +13,7 @@ const browsePositions = new Map();
 let category, categoryTileName, subgroupPosition, partsPosition, centerOnOpen = false;
 let browseOwner = 'vehicles', genericResult, genericScope, genericRun = 0, genericModels;
 let genericSearchStarted = false;
+let genericClassificationModels = new Map();
 
 function currentBrowseVehicle() {
   return browseOwner === 'generic' ? genericResult : data?.vehicles[vehicleIndex];
@@ -985,9 +986,10 @@ async function loadGenericClassifications() {
   const select = $('generic-classification');
   const previous = select.value;
   select.disabled = true;
+  genericClassificationModels.clear();
   const selection = genericSelection();
   $('generic-submit').disabled = $('generic-model').disabled;
-  if (!selection.model) {
+  if ($('generic-model').disabled) {
     options(select, [['', 'Any']]);
     return true;
   }
@@ -997,6 +999,7 @@ async function loadGenericClassifications() {
   try {
     const choices = await get('/api/generic/classifications', selection);
     if (run !== genericRun) return false;
+    genericClassificationModels = new Map(choices.map(([code, , models]) => [code, models]));
     options($('generic-classification'), [['', 'Any'], ...choices]);
     if (choices.some(([code]) => code === previous)) select.value = previous;
     $('generic-classification').disabled = !choices.length;
@@ -1067,7 +1070,9 @@ function showGenericResults({position = false} = {}) {
     openGenericCatalogue(selection, {position});
     return;
   }
-  const models = [...new Set(genericMatches(selection).map(row => row.model))].sort();
+  const models = selection.classification
+    ? genericClassificationModels.get(selection.classification) ?? []
+    : [...new Set(genericMatches(selection).map(row => row.model))].sort();
   const results = $('generic-model-results');
   for (const model of models) {
     const button = node('button', model);

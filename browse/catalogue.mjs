@@ -1,7 +1,7 @@
 import { ASAResolver } from '../catalogue-import/vendor/asa_resolver_v0_10.js';
 import { SQLiteAdapter, parseChassis } from '../catalogue-import/vendor/sqlite_adapter.js';
 import { lookupReplacement } from '../catalogue-import/vendor/replacement_lookup_v0_09_9f.js';
-import { catalogueScope, classificationMatchesYear } from './vehicle-name-filters.mjs';
+import { catalogueScope, classificationMatchesYear, matchingVehicleEntries } from './vehicle-name-filters.mjs';
 import { overlapsYear } from './catalogue-dates.mjs';
 
 const supplyLabels = new Map([
@@ -125,23 +125,32 @@ export function createCatalogue(imageDb, history, mainDb) {
     return {vehicle, subVehicle, year, catalogues};
   }
 
-  function genericClassifications(model, scope) {
-    const catalogues = new Set(genericSourceRoutes(model).map(row => row.catalogue));
+  function genericClassifications(query) {
+    const {vehicle, subVehicle, year} = genericScope(query);
+    const selection = {vehicle, subVehicle, year, model:query.get('model')};
+    const models = [...new Set(matchingVehicleEntries(selection).map(row => row.model))];
+    if (!models.length) return [];
+    const scopeByModel = new Map(models.map(model => [model, catalogueScope({...selection, model})]));
+    const sources = images.prepare(`SELECT DISTINCT model, catalogue FROM v81_model_route
+      WHERE model IN (SELECT value FROM json_each(?)) ORDER BY model, catalogue`).all(JSON.stringify(models));
     const choices = new Map();
-    for (const catalogue of catalogues) {
-      if (scope?.catalogues && !scope.catalogues.has(catalogue)) continue;
-      const allowed = scope?.catalogues?.get(catalogue);
+    for (const {model, catalogue} of sources) {
+      const scope = scopeByModel.get(model);
+      if (!scope.has(catalogue)) continue;
+      const allowed = scope.get(catalogue);
       for (const [code, labels] of classificationLabels(model, catalogue)) {
         if (allowed && !allowed.includes(code)) continue;
-        if (!classificationMatchesYear(catalogue, model, code, scope?.year)) continue;
-        if (!choices.has(code)) choices.set(code, new Set());
+        if (!classificationMatchesYear(catalogue, model, code, year)) continue;
+        if (!choices.has(code)) choices.set(code, {descriptions:new Set(), models:new Set()});
+        const choice = choices.get(code);
+        choice.models.add(model);
         for (const label of labels) {
-          if (label !== code) choices.get(code).add(label.slice(code.length + 1));
+          if (label !== code) choice.descriptions.add(label.slice(code.length + 1));
         }
       }
     }
-    return [...choices].sort(([a], [b]) => a.localeCompare(b)).map(([code, descriptions]) =>
-      [code, descriptions.size ? code + ' · ' + [...descriptions].join(' / ') : code]);
+    return [...choices].sort(([a], [b]) => a.localeCompare(b)).map(([code, {descriptions, models}]) =>
+      [code, descriptions.size ? code + ' · ' + [...descriptions].join(' / ') : code, [...models]]);
   }
 
   function diagramSourceKey(group, subgroup, illustration, offset) {
