@@ -113,7 +113,10 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .settings-tabs button[aria-selected="true"] { border-bottom-color:#ed0012; font-weight:700; }
 #settings-data > section + section,.appearance-mode { border-top:1px solid light-dark(#b7c3ce,#363e49); margin-top:1.4rem; padding-top:1rem; }
 .settings-info { padding:.75rem; border:1px solid light-dark(#b7c3ce,#363e49); border-radius:.55rem; background:light-dark(#f9fbfc,#1a2027); }
-.settings-link { display:block; padding:.7rem .8rem; border-radius:.45rem; text-align:center; text-decoration:none; background:#b71925; color:#fff; font-weight:700; }
+.settings-pack-actions { display:grid; gap:.5rem; }
+.settings-pack-actions button { background:#b71925; color:#fff; font-weight:700; }
+#settings-data progress { width:100%; margin-top:.75rem; accent-color:#b71925; }
+#settings-data .settings-import-status:empty { display:none; }
 [data-appearance-mode] { flex:1; }
 [data-appearance-mode][aria-pressed="true"] { border-color:#ed0012; font-weight:700; }
 #vehicle-backup-status:empty { display:none; }

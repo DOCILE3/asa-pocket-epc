@@ -35,10 +35,17 @@ export function releaseImage(img){
 }
 
 const storage=document.getElementById('catalogue-storage');
-get('/api/status').then(()=>{
-  storage.textContent='Both installed databases are ready.';
-  document.getElementById('storage-links').hidden=true;
-}).catch(e=>{storage.textContent=e.message;document.getElementById('storage-links').hidden=false;});
+export async function refreshDatabaseStatus() {
+  try {
+    await get('/api/status');
+    storage.textContent='Both installed databases are ready.';
+    document.getElementById('storage-links').hidden=true;
+  } catch(e) {
+    storage.textContent=e.message;
+    document.getElementById('storage-links').hidden=false;
+  }
+}
+refreshDatabaseStatus();
 
 
 if('serviceWorker' in navigator){
