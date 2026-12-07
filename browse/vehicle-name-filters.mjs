@@ -1,8 +1,7 @@
 import rows from './vehicle-name-data-v1.mjs';
-import {blockIndex} from '../catalogue-import/vendor/applicability.js';
+import yearCoverage from './vehicle-year-data-v1.mjs';
+import {catalogueYear, lastCatalogueYear, overlapsYear} from './catalogue-dates.mjs';
 
-// The installed route inventory covers the 2008 DATA1 edition.
-const lastCatalogueYear = 2008;
 const vehicleFamilies = new Map([
   ['Debonair V', ['Debonair']],
   ['Grandis', ['Chariot']],
@@ -26,30 +25,36 @@ export const vehicleEntries = rows.flatMap(([name, subVehicle, catalogue, model,
   return families.map(vehicle => ({vehicle, subVehicle:label, catalogue, model, start, end, classes, shared}));
 });
 
-export function catalogueYear(value) {
-  return Math.floor(value / 1000);
+function modelYears({catalogue, model}) {
+  return yearCoverage.get(catalogue + '/' + model)?.[0];
 }
 
-export function overlapsYear(year, start, end) {
+export function classificationMatchesYear(catalogue, model, classification, year) {
   if (!year) return true;
-  const from = blockIndex(start);
-  const to = blockIndex(end);
-  if (from !== null && to !== null && from > to) return true;
-  return (from === null || catalogueYear(start) <= Number(year)) &&
-    (to === null || catalogueYear(end) >= Number(year));
+  const classes = yearCoverage.get(catalogue + '/' + model)?.[1];
+  const entry = classes?.find(([code]) => code === classification);
+  return !entry || entry[1].includes(Number(year));
+}
+
+function entryMatchesYear(entry, year) {
+  const {catalogue, model, start, end, classes} = entry;
+  return overlapsYear(year, start, end) &&
+    (modelYears(entry)?.includes(Number(year)) ?? true) &&
+    (!classes || classes.some(code => classificationMatchesYear(catalogue, model, code, year)));
 }
 
 export function matchingVehicleEntries({vehicle, subVehicle, year, model, includeShared = false}) {
   return vehicleEntries.filter(row => row.vehicle === vehicle &&
     (subVehicle ? row.subVehicle === subVehicle : includeShared || !row.shared) &&
-    (!model || row.model === model) && overlapsYear(year, row.start, row.end));
+    (!model || row.model === model) && (!year || entryMatchesYear(row, year)));
 }
 
 export function availableYears(entries) {
   const years = new Set();
-  for (const {start, end} of entries) {
+  for (const entry of entries) {
+    const {start, end} = entry;
     for (let year = catalogueYear(start); year <= (end ? catalogueYear(end) : lastCatalogueYear); year++) {
-      years.add(year);
+      if (entryMatchesYear(entry, year)) years.add(year);
     }
   }
   return [...years].sort((a,b) => b-a).map(String);

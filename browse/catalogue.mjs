@@ -1,7 +1,8 @@
 import { ASAResolver } from '../catalogue-import/vendor/asa_resolver_v0_10.js';
 import { SQLiteAdapter, parseChassis } from '../catalogue-import/vendor/sqlite_adapter.js';
 import { lookupReplacement } from '../catalogue-import/vendor/replacement_lookup_v0_09_9f.js';
-import { catalogueScope, overlapsYear } from './vehicle-name-filters.mjs';
+import { catalogueScope, classificationMatchesYear } from './vehicle-name-filters.mjs';
+import { overlapsYear } from './catalogue-dates.mjs';
 
 const supplyLabels = new Map([
   ['NS', 'Not Supplied'],
@@ -132,6 +133,7 @@ export function createCatalogue(imageDb, history, mainDb) {
       const allowed = scope?.catalogues?.get(catalogue);
       for (const [code, labels] of classificationLabels(model, catalogue)) {
         if (allowed && !allowed.includes(code)) continue;
+        if (!classificationMatchesYear(catalogue, model, code, scope?.year)) continue;
         if (!choices.has(code)) choices.set(code, new Set());
         for (const label of labels) {
           if (label !== code) choices.get(code).add(label.slice(code.length + 1));
@@ -183,6 +185,7 @@ export function createCatalogue(imageDb, history, mainDb) {
       let classes = catalogues?.get(catalogue) ?? null;
       if (classification) {
         if (classes && !classes.includes(classification)) continue;
+        if (!classificationMatchesYear(catalogue, model, classification, year)) continue;
         if (!classificationLabels(model, catalogue).has(classification)) continue;
         classes = [classification];
       }
