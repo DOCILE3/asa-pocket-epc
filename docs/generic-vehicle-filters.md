@@ -12,4 +12,6 @@ A selected year intersects the stored catalogue, diagram and part-row ranges. Th
 
 Regenerate the small, derived year index with `node scripts/build-vehicle-year-data.mjs <path-to-ASA_Independent_v0.09.5.sqlite>`. The script reads the database without writing it and publishes only catalogue/model keys, classification codes and year lists.
 
+Changing a filter retains downstream selections that are still available and returns unavailable selections to Any. After the first Browse selection, changes refresh the model list or catalogue in place while the filters remain in view. Clear ends that search and resets the filters.
+
 Release checks against the two read-only SQLite databases covered all 487 linked pairs, catalogue isolation and PNC 01000A for Lancer and Mirage C73A, both generations of Delica Truck in 1994, the 21 explicit Bravo classes for U41V, the shared CB1A route, and the C83A PNC 21060A counts of eight for Any and four each for MNDM and MNGF.
