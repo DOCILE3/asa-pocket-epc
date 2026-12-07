@@ -114,6 +114,7 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .settings-tabs button[aria-selected="true"] { border-bottom-color:#ed0012; font-weight:700; }
 #settings-data > section + section,.appearance-mode { border-top:1px solid light-dark(#b7c3ce,#363e49); margin-top:1.4rem; padding-top:1rem; }
 .settings-info { padding:.75rem; border:1px solid light-dark(#b7c3ce,#363e49); border-radius:.55rem; background:light-dark(#f9fbfc,#1a2027); }
+.settings-pack-filename { display:block; margin-bottom:.2rem; overflow-wrap:anywhere; }
 .settings-pack-actions { display:grid; gap:.5rem; }
 .settings-pack-actions button { background:#b71925; color:#fff; font-weight:700; }
 #settings-data progress { width:100%; margin-top:.75rem; accent-color:#b71925; }
