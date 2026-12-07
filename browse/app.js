@@ -1,5 +1,6 @@
 import {get,loadImage,releaseImage} from './browser.js';
 import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-name-filters.mjs';
+import {setAppearance} from '../appearance.js';
 const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
 
@@ -48,6 +49,8 @@ function groupRoutes(indices, keyFor) {
 }
 let savedVehicles = [], savedVehiclesReady = false, editingChassis;
 const savedVehicleLimit = 8;
+const savedChassisPattern = /^[A-Z0-9]{1,10}-[A-Z0-9]{1,7}$/;
+const vehicleBackupFormat = 'asa-saved-vehicles';
 
 function options(select, entries) {
   select.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
@@ -110,7 +113,7 @@ function accessSavedVehicles(change) {
       request.onsuccess = () => {
         const stored = request.result;
         entries = Array.isArray(stored) ? stored.filter(entry =>
-          typeof entry?.chassis === 'string' && /^[A-Z0-9]{1,10}-[A-Z0-9]{1,7}$/.test(entry.chassis) &&
+          typeof entry?.chassis === 'string' && savedChassisPattern.test(entry.chassis) &&
           typeof entry.nickname === 'string') : [];
         if (!change) return;
         try {
@@ -144,8 +147,136 @@ function renderSavedVehicles() {
   ]);
   select.value = sorted.some(entry => entry.chassis === selectedChassis) ? selectedChassis : '';
   select.disabled = !sorted.length;
+  $('settings-saved-count').textContent = `${sorted.length} of ${savedVehicleLimit} saved vehicles · Stored on this device`;
+  $('export-vehicles').disabled = !sorted.length;
+  $('restore-vehicles').disabled = false;
   updateSaveButton();
 }
+
+const settingsTabs = [...$('settings-page').querySelectorAll('[role="tab"]')];
+let settingsReturnPosition;
+
+function selectSettingsTab(tab) {
+  for (const choice of settingsTabs) {
+    const active = choice === tab;
+    choice.setAttribute('aria-selected', String(active));
+    choice.tabIndex = active ? 0 : -1;
+    $(choice.getAttribute('aria-controls')).hidden = !active;
+  }
+  if (tab.id === 'settings-data-tab') refreshPackStatus();
+}
+
+async function refreshPackStatus() {
+  const statuses = new Map(['catalogue', 'illustrations'].map(name => [name, $(`settings-${name}-status`)]));
+  for (const status of statuses.values()) status.textContent = 'Checking storage…';
+  try {
+    const packs = await get('/api/data-pack-status');
+    for (const {name, status} of packs) statuses.get(name).textContent = status;
+  } catch {
+    for (const status of statuses.values()) status.textContent = 'Could not check storage on this device.';
+  }
+}
+
+function showSettings(open) {
+  if (open) settingsReturnPosition = pagePosition();
+  $('search-page').hidden = open;
+  $('settings-page').hidden = !open;
+  $('open-settings').setAttribute('aria-expanded', String(open));
+  if (open) {
+    selectSettingsTab(settingsTabs.find(tab => tab.getAttribute('aria-selected') === 'true'));
+    window.scrollTo({top:0, behavior:'instant'});
+    $('settings-title').focus({preventScroll:true});
+  } else {
+    $('open-settings').focus({preventScroll:true});
+    restorePage(settingsReturnPosition);
+  }
+}
+
+$('open-settings').addEventListener('click', () => showSettings($('settings-page').hidden));
+$('close-settings').addEventListener('click', () => showSettings(false));
+for (const [index, tab] of settingsTabs.entries()) {
+  tab.addEventListener('click', () => selectSettingsTab(tab));
+  tab.addEventListener('keydown', event => {
+    const target = event.key === 'Home' ? settingsTabs[0] : event.key === 'End' ? settingsTabs.at(-1)
+      : ['ArrowLeft','ArrowRight'].includes(event.key) ? settingsTabs[1-index] : null;
+    if (!target) return;
+    event.preventDefault();
+    selectSettingsTab(target);
+    target.focus();
+  });
+}
+
+const appearanceButtons = [...$('settings-appearance').querySelectorAll('[data-appearance-mode]')];
+for (const button of appearanceButtons) {
+  button.setAttribute('aria-pressed', String(button.dataset.appearanceMode === document.documentElement.dataset.appearance));
+  button.addEventListener('click', () => {
+    setAppearance(button.dataset.appearanceMode);
+    for (const choice of appearanceButtons) choice.setAttribute('aria-pressed', String(choice === button));
+  });
+}
+
+$('export-vehicles').addEventListener('click', async () => {
+  const status = $('vehicle-backup-status');
+  try {
+    const vehicles = await accessSavedVehicles();
+    if (!vehicles.length) {
+      status.textContent = 'There are no saved vehicles to export.';
+      return;
+    }
+    const backup = {format:vehicleBackupFormat, schema:1, vehicles};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)], {type:'application/json'}));
+    const link = Object.assign(document.createElement('a'), {href:url, download:'asa-pocket-saved-vehicles.json'});
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = 'Backup exported.';
+  } catch {
+    status.textContent = 'Could not export saved vehicles.';
+  }
+});
+
+$('restore-vehicles').addEventListener('click', () => $('vehicle-backup-file').click());
+$('vehicle-backup-file').addEventListener('change', async event => {
+  const file = event.currentTarget.files[0];
+  event.currentTarget.value = '';
+  if (!file) return;
+  const status = $('vehicle-backup-status');
+  const restore = $('restore-vehicles');
+  restore.disabled = true;
+  status.textContent = 'Checking saved vehicle backup…';
+  try {
+    if (file.size > 65536) throw Error('The backup file is larger than expected.');
+    const backup = JSON.parse(await file.text());
+    if (backup?.format !== vehicleBackupFormat || backup.schema !== 1 ||
+        !Array.isArray(backup.vehicles) || backup.vehicles.length > savedVehicleLimit) {
+      throw Error('This is not a supported saved vehicle backup.');
+    }
+    const incoming = new Map();
+    for (const entry of backup.vehicles) {
+      const chassis = typeof entry?.chassis === 'string' ? entry.chassis.trim().toUpperCase() : '';
+      if (!savedChassisPattern.test(chassis) || typeof entry.nickname !== 'string' ||
+          entry.nickname.length > 80 || incoming.has(chassis)) {
+        throw Error('The backup contains an invalid or duplicate vehicle.');
+      }
+      incoming.set(chassis, {chassis, nickname:entry.nickname.trim() || chassis});
+    }
+    let added = 0;
+    savedVehicles = await accessSavedVehicles(entries => {
+      for (const entry of entries) incoming.delete(entry.chassis);
+      added = incoming.size;
+      if (entries.length + added > savedVehicleLimit) {
+        throw Error('There is not room for all vehicles in this backup.');
+      }
+      return [...entries, ...incoming.values()];
+    });
+    renderSavedVehicles();
+    status.textContent = added ? `Restored ${added} saved vehicle${added === 1 ? '' : 's'}.`
+      : 'All vehicles from this backup are already saved.';
+  } catch (error) {
+    status.textContent = `Restore failed. ${error.message}`;
+  } finally {
+    restore.disabled = false;
+  }
+});
 
 function closeVehicleEditor() {
   editingChassis = undefined;
@@ -220,6 +351,7 @@ accessSavedVehicles().then(entries => {
 }).catch(() => {
   options($('saved-chassis'), [['', 'Saved vehicles unavailable']]);
   $('saved-status').textContent = 'Could not open saved vehicle storage on this device.';
+  $('settings-saved-count').textContent = $('saved-status').textContent;
 });
 
 function resetDiagram() {

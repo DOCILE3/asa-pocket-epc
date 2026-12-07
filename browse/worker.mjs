@@ -56,9 +56,28 @@ function queryFor(request){
   return query;
 }
 
+async function dataPackStatus(root,spec) {
+  let handle;
+  try {
+    const file=await committedFile(root,spec);
+    handle=await file.createSyncAccessHandle();
+    return handle.getSize()===spec.manifest.size ? 'Stored on this device' : 'Stored file size is incorrect. Check the import.';
+  } catch(error) {
+    return error.message || 'Could not check storage.';
+  } finally {
+    handle?.close();
+  }
+}
+
 async function dispatch(request){
   if(!navigator.storage?.getDirectory || !navigator.locks?.request)throw Error('Required browser storage APIs are unavailable.');
   const [main,companion]=specs;
+  if(request.path==='/api/data-pack-status'){
+    const root=await navigator.storage.getDirectory();
+    return Promise.all(specs.map(spec=>navigator.locks.request(spec.dir,async()=>({
+      name:spec.name,status:await dataPackStatus(root,spec),
+    }))));
+  }
   // Importers take the same named locks. Always acquire them in this order.
   if(request.path==='/api/find-part')return navigator.locks.request(main.dir,async()=>{
     const root=await navigator.storage.getDirectory();
