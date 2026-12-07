@@ -1,4 +1,4 @@
-import {get,loadImage,releaseImage,refreshDatabaseStatus} from './browser.js';
+import {get,loadImage,releaseImage} from './browser.js';
 import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-name-filters.mjs';
 import {setAppearance} from '../appearance.js';
 import {initDataPackSettings} from './settings-data-packs.js';
@@ -156,7 +156,7 @@ function renderSavedVehicles() {
 
 const settingsTabs = [...$('settings-page').querySelectorAll('[role="tab"]')];
 let settingsReturnPosition;
-const refreshPackStatus = initDataPackSettings(async action => {
+const refreshPackStatus = initDataPackSettings(action => {
   if (action === 'clear') {
     genericModels = undefined;
     $('generic-vehicle').disabled = true;
@@ -164,7 +164,6 @@ const refreshPackStatus = initDataPackSettings(async action => {
     $('clear-chassis').click();
     $('find-part-form').reset();
   }
-  await refreshDatabaseStatus();
   if (action === 'import' && !$('panel-generic').hidden) loadGenericModels();
 });
 
@@ -194,10 +193,6 @@ function showSettings(open) {
 }
 
 $('open-settings').addEventListener('click', () => showSettings($('settings-page').hidden));
-$('open-data-pack-settings').addEventListener('click', () => {
-  showSettings(true);
-  selectSettingsTab($('settings-data-tab'));
-});
 $('close-settings').addEventListener('click', () => showSettings(false));
 for (const [index, tab] of settingsTabs.entries()) {
   tab.addEventListener('click', () => selectSettingsTab(tab));

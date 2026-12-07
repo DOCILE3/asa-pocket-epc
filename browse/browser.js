@@ -34,22 +34,6 @@ export function releaseImage(img){
   img.removeAttribute('src');
 }
 
-const storage=document.getElementById('catalogue-storage');
-export async function refreshDatabaseStatus() {
-  try {
-    await get('/api/status');
-    storage.textContent='';
-    storage.hidden=true;
-    document.getElementById('storage-links').hidden=true;
-  } catch(e) {
-    storage.textContent=e.message;
-    storage.hidden=false;
-    document.getElementById('storage-links').hidden=false;
-  }
-}
-refreshDatabaseStatus();
-
-
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
