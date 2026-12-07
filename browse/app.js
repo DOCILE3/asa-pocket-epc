@@ -1,4 +1,5 @@
 import {get,loadImage,releaseImage} from './browser.js';
+import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-name-filters.mjs';
 const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
 
@@ -10,7 +11,7 @@ const referenceHistory = [];
 const adjacent = new Map();
 const browsePositions = new Map();
 let category, categoryTileName, subgroupPosition, partsPosition, centerOnOpen = false;
-let browseOwner = 'vehicles', genericResult, genericRun = 0, genericModels;
+let browseOwner = 'vehicles', genericResult, genericScope, genericRun = 0, genericModels;
 
 function currentBrowseVehicle() {
   return browseOwner === 'generic' ? genericResult : data?.vehicles[vehicleIndex];
@@ -429,7 +430,7 @@ function positionBrowse(saved, {focus = !saved} = {}) {
 
 function routeParams(index = routeIndex) {
   if (browseOwner === 'generic') {
-    return {model:genericResult.model, classification:genericResult.classification, route:index};
+    return {...genericScope, model:genericResult.model, classification:genericResult.classification, route:index};
   }
   return { chassis: data.chassis, vehicle: vehicleIndex, route: index };
 }
@@ -743,11 +744,11 @@ function appendPartTable(section, parts) {
   section.append(wrap);
 }
 
-function renderGenericParts({model, classification, pnc, partName, rows}) {
+function renderGenericParts({model, classification, year, pnc, partName, rows}) {
   const section = $('parts');
   renderPartHeading(section, {model, pnc, partName});
   if (!rows.length) {
-    section.append(node('p', classification ? 'No catalogue part records match the selected classification.' :
+    section.append(node('p', classification || year ? 'No catalogue part records match the selected filters.' :
       'No catalogue part records for this model and subgroup.'));
     return;
   }
@@ -914,10 +915,11 @@ async function loadGenericModels() {
   $('generic-status').textContent = 'Loading models…';
   genericModels = get('/api/generic/models');
   try {
-    const models = await genericModels;
-    options($('generic-model'), [['', 'Choose model'], ...models.map(model => [model, model])]);
-    $('generic-model').disabled = $('generic-submit').disabled = !models.length;
-    $('generic-status').textContent = models.length ? '' : 'No models are available in the illustration companion.';
+    genericModels = new Set(await genericModels);
+    const vehicles = [...new Set(vehicleEntries.filter(entry => genericModels.has(entry.model)).map(entry => entry.vehicle))].sort();
+    options($('generic-vehicle'), [['', 'Choose vehicle'], ...vehicles.map(name => [name, name])]);
+    $('generic-vehicle').disabled = !vehicles.length;
+    $('generic-status').textContent = vehicles.length ? '' : 'No models are available in the illustration companion.';
   } catch (error) {
     genericModels = undefined;
     $('generic-status').textContent = error.message;
@@ -927,32 +929,61 @@ async function loadGenericModels() {
 function clearGenericResult() {
   genericRun++;
   genericResult = undefined;
+  genericScope = undefined;
   $('generic-summary').replaceChildren();
+  $('generic-model-results').replaceChildren();
+  $('generic-model-results').hidden = true;
   if (browseOwner === 'generic') resetCatalogueView();
   $('generic-status').textContent = '';
 }
 
-function resetGenericClassification() {
+function genericSelection() {
+  return {
+    vehicleName: $('generic-vehicle').value, subVehicle: $('generic-sub-vehicle').value,
+    year: $('generic-year').value, model: $('generic-model').value,
+    classification: $('generic-classification').value,
+  };
+}
+
+function genericMatches({vehicleName, subVehicle, year, model}) {
+  return matchingVehicleEntries({vehicle:vehicleName,subVehicle,year,model})
+    .filter(entry => genericModels instanceof Set && genericModels.has(entry.model));
+}
+
+function setGenericChoices(field, choices) {
+  const select = $('generic-' + field);
+  const previous = select.value;
+  options(select, [['', 'Any'], ...choices.map(value => [value,value])]);
+  if (choices.includes(previous)) select.value = previous;
+  select.disabled = !choices.length;
+}
+
+function updateGenericFilters(changed) {
+  if (changed === 'vehicle') {
+    const siblings = genericMatches({vehicleName:$('generic-vehicle').value});
+    setGenericChoices('sub-vehicle', [...new Set(siblings.map(row => row.subVehicle).filter(Boolean))].sort());
+  }
+  const {vehicleName,subVehicle} = genericSelection();
+  const entries = genericMatches({vehicleName,subVehicle});
+  if (changed !== 'year') setGenericChoices('year', availableYears(entries));
+  const models = genericMatches({vehicleName,subVehicle,year:$('generic-year').value});
+  setGenericChoices('model', [...new Set(models.map(row => row.model))].sort());
+  loadGenericClassifications();
+}
+
+async function loadGenericClassifications() {
+  clearGenericResult();
   const select = $('generic-classification');
   options(select, [['', 'Any']]);
   select.disabled = true;
+  const selection = genericSelection();
   $('generic-submit').disabled = $('generic-model').disabled;
-}
-
-$('generic-form').addEventListener('reset', () => {
-  clearGenericResult();
-  resetGenericClassification();
-});
-$('generic-model').addEventListener('change', async event => {
-  clearGenericResult();
-  resetGenericClassification();
-  const model = event.target.value;
-  if (!model) return;
+  if (!selection.model) return;
   const run = genericRun;
   $('generic-submit').disabled = true;
   $('generic-status').textContent = 'Loading classifications…';
   try {
-    const choices = await get('/api/generic/classifications', {model});
+    const choices = await get('/api/generic/classifications', selection);
     if (run !== genericRun) return;
     options($('generic-classification'), [['', 'Any'], ...choices]);
     $('generic-classification').disabled = !choices.length;
@@ -962,26 +993,31 @@ $('generic-model').addEventListener('change', async event => {
   } finally {
     if (run === genericRun) $('generic-submit').disabled = false;
   }
-});
-$('generic-classification').addEventListener('change', clearGenericResult);
-$('generic-form').addEventListener('submit', async event => {
+}
+
+$('generic-form').addEventListener('reset', event => {
   event.preventDefault();
-  const model = $('generic-model').value;
-  const selection = $('generic-classification');
-  const classification = selection.value;
-  const classificationLabel = classification && selection.selectedOptions[0].textContent;
-  if ($('generic-submit').disabled) return;
-  clearGenericResult();
-  const run = genericRun;
+  $('generic-vehicle').value = '';
+  updateGenericFilters('vehicle');
+});
+for (const field of ['vehicle', 'sub-vehicle', 'year']) {
+  $('generic-' + field).addEventListener('change', () => updateGenericFilters(field));
+}
+$('generic-model').addEventListener('change', loadGenericClassifications);
+$('generic-classification').addEventListener('change', clearGenericResult);
+
+async function openGenericCatalogue(selection) {
+  const run = ++genericRun;
+  genericResult = undefined;
+  if (browseOwner === 'generic') resetCatalogueView();
   $('generic-status').textContent = 'Loading catalogue…';
   try {
-    const result = await get('/api/generic/browse', {model, classification});
+    const result = await get('/api/generic/browse', selection);
     if (run !== genericRun) return;
     genericResult = result;
-    $('generic-summary').append(node('p', result.model));
-    if (classificationLabel) $('generic-summary').append(node('p', 'Classification · ' + classificationLabel));
+    genericScope = selection;
     $('generic-status').textContent = result.routes.length ? '' :
-      'No diagrams found for ' + [model, classification].filter(Boolean).join(' · ') + '.';
+      'No diagrams match the selected filters for ' + selection.model + '.';
     if (browseOwner === 'generic' && result.routes.length) {
       $('workspace').hidden = false;
       showCategories({position:!$('panel-generic').hidden});
@@ -989,6 +1025,37 @@ $('generic-form').addEventListener('submit', async event => {
   } catch (error) {
     if (run === genericRun) $('generic-status').textContent = error.message;
   }
+}
+
+$('generic-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if ($('generic-submit').disabled) return;
+  const selection = genericSelection();
+  const classificationLabel = selection.classification && $('generic-classification').selectedOptions[0].textContent;
+  clearGenericResult();
+  const identity = [selection.vehicleName, selection.subVehicle, selection.model]
+    .filter((value, index, values) => value && values.indexOf(value) === index).join(' · ');
+  const summary = $('generic-summary');
+  summary.append(node('p', identity));
+  if (selection.year) summary.append(node('p', 'Year · ' + selection.year));
+  if (classificationLabel) summary.append(node('p', 'Classification · ' + classificationLabel));
+  if (selection.model) {
+    openGenericCatalogue(selection);
+    return;
+  }
+  const models = [...new Set(genericMatches(selection).map(row => row.model))].sort();
+  const results = $('generic-model-results');
+  for (const model of models) {
+    const button = node('button', model);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      for (const choice of results.children) choice.setAttribute('aria-pressed', String(choice === button));
+      openGenericCatalogue({...selection, model});
+    });
+    results.append(button);
+  }
+  results.hidden = !models.length;
 });
 
 let partSearchRun = 0;

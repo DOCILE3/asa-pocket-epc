@@ -1,6 +1,7 @@
 import { ASAResolver } from '../catalogue-import/vendor/asa_resolver_v0_10.js';
 import { SQLiteAdapter, parseChassis } from '../catalogue-import/vendor/sqlite_adapter.js';
 import { lookupReplacement } from '../catalogue-import/vendor/replacement_lookup_v0_09_9f.js';
+import { catalogueScope, overlapsYear } from './vehicle-name-filters.mjs';
 
 const supplyLabels = new Map([
   ['NS', 'Not Supplied'],
@@ -112,11 +113,25 @@ export function createCatalogue(imageDb, history, mainDb) {
     return genericRoutes.all(model);
   }
 
-  function genericClassifications(model) {
+  function genericScope(query) {
+    const model = query.get('model');
+    const vehicle = query.get('vehicleName');
+    const subVehicle = query.get('subVehicle') ?? '';
+    const year = query.get('year') ?? '';
+    if (year && !/^\d{4}$/.test(year)) throw inputError('Choose a production year.');
+    const catalogues = vehicle ? catalogueScope({vehicle,subVehicle,year,model}) : null;
+    if (vehicle && !catalogues.size) throw inputError('Choose a model for this vehicle and year.');
+    return {vehicle, subVehicle, year, catalogues};
+  }
+
+  function genericClassifications(model, scope) {
     const catalogues = new Set(genericSourceRoutes(model).map(row => row.catalogue));
     const choices = new Map();
     for (const catalogue of catalogues) {
+      if (scope?.catalogues && !scope.catalogues.has(catalogue)) continue;
+      const allowed = scope?.catalogues?.get(catalogue);
       for (const [code, labels] of classificationLabels(model, catalogue)) {
+        if (allowed && !allowed.includes(code)) continue;
         if (!choices.has(code)) choices.set(code, new Set());
         for (const label of labels) {
           if (label !== code) choices.get(code).add(label.slice(code.length + 1));
@@ -131,45 +146,55 @@ export function createCatalogue(imageDb, history, mainDb) {
     return JSON.stringify([group, subgroup, illustration, offset]);
   }
 
-  function matchingDiagramSources(model, catalogue, classification) {
+  function matchingDiagramSources(model, catalogue, classes, year) {
     // Match the original diagram record and respect any subgroup menu restriction on that disc.
     const records = mainRows(`SELECT disc, kind, main, sub, offset,
           json_extract(record_json,'$.physical.illustration') AS illustration,
-          (COALESCE(json_array_length(record_json,'$.physical.classes'), 0)=0
-            OR EXISTS (SELECT 1 FROM json_each(g.record_json,'$.physical.classes') WHERE value=?)) AS eligible
+          json_extract(record_json,'$.physical.start') AS start_date,
+          json_extract(record_json,'$.physical.end') AS end_date,
+          (? IS NULL OR COALESCE(json_array_length(record_json,'$.physical.classes'), 0)=0
+            OR EXISTS (SELECT 1 FROM json_each(g.record_json,'$.physical.classes')
+              WHERE value IN (SELECT value FROM json_each(?)))) AS eligible
         FROM group_record AS g
         WHERE disc IN (SELECT disc FROM catalogue_source WHERE catalogue=?)
           AND catalogue=? AND model=? AND kind IN ('SGROUP','BGROUP')`,
-      classification, catalogue, catalogue, model);
+      classes ? JSON.stringify(classes) : null, classes ? JSON.stringify(classes) : null, catalogue, catalogue, model);
     const menuKey = ({disc, main, sub}) => JSON.stringify([disc, main, sub]);
     const menu = new Map();
+    const eligible = row => row.eligible && overlapsYear(year, row.start_date, row.end_date);
     for (const row of records) {
       if (row.kind === 'SGROUP') {
         const key = menuKey(row);
-        menu.set(key, menu.get(key) || Boolean(row.eligible));
+        menu.set(key, menu.get(key) || eligible(row));
       }
     }
-    const diagrams = records.filter(row => row.kind === 'BGROUP' && row.eligible && menu.get(menuKey(row)) !== false);
+    const diagrams = records.filter(row => row.kind === 'BGROUP' && eligible(row) && menu.get(menuKey(row)) !== false);
     return new Set(diagrams.map(row => diagramSourceKey(row.main, row.sub, row.illustration, row.offset)));
   }
 
-  function genericBrowse(model, classification = '') {
-    const key = 'generic:' + JSON.stringify([model, classification]);
+  function genericBrowse(model, classification = '', scope = {}) {
+    const {vehicle, subVehicle, year, catalogues} = scope;
+    const key = 'generic:' + JSON.stringify([model, classification, vehicle, subVehicle, year]);
     if (history.has(key)) return history.get(key);
     const sources = genericSourceRoutes(model);
     const allowed = new Map();
-    if (classification) {
-      for (const catalogue of new Set(sources.map(row => row.catalogue))) {
-        if (classificationLabels(model, catalogue).has(classification)) {
-          allowed.set(catalogue, matchingDiagramSources(model, catalogue, classification));
-        }
+    for (const catalogue of new Set(sources.map(row => row.catalogue))) {
+      if (catalogues && !catalogues.has(catalogue)) continue;
+      let classes = catalogues?.get(catalogue) ?? null;
+      if (classification) {
+        if (classes && !classes.includes(classification)) continue;
+        if (!classificationLabels(model, catalogue).has(classification)) continue;
+        classes = [classification];
       }
-      if (!allowed.size) throw inputError('Choose a classification for this model.');
+      const diagrams = classes || year ? matchingDiagramSources(model, catalogue, classes, year) : null;
+      allowed.set(catalogue, {classes, diagrams});
     }
+    if (classification && !allowed.size) throw inputError('Choose a classification for this model.');
     const byDiagram = new Map();
     for (const row of sources) {
       const {group, subgroup, illustration, catalogue, source_offset: offset, hotspot_source_status: hotspotStatus} = row;
-      if (classification && !allowed.get(catalogue)?.has(diagramSourceKey(group, subgroup, illustration, offset))) continue;
+      const restriction = allowed.get(catalogue);
+      if (!restriction || (restriction.diagrams && !restriction.diagrams.has(diagramSourceKey(group, subgroup, illustration, offset)))) continue;
       const routeKey = [group, subgroup, illustration].join('/');
       if (!byDiagram.has(routeKey)) byDiagram.set(routeKey, {
         group, subgroup, illustration, available:true,
@@ -178,16 +203,16 @@ export function createCatalogue(imageDb, history, mainDb) {
         thumbnail:thumbnailQuery.get(group, subgroup)?.illustration_id ?? illustration,
         sources:[],
       });
-      byDiagram.get(routeKey).sources.push({catalogue, hotspotStatus});
+      byDiagram.get(routeKey).sources.push({catalogue, hotspotStatus, classes:restriction.classes});
     }
-    const result = {model, classification, routes:[...byDiagram.values()]};
+    const result = {model, classification, year, routes:[...byDiagram.values()]};
     if (history.size >= 16) history.delete(history.keys().next().value);
     history.set(key, result);
     return result;
   }
 
   function genericRouteFor(query) {
-    const result = genericBrowse(query.get('model'), query.get('classification') ?? '');
+    const result = genericBrowse(query.get('model'), query.get('classification') ?? '', genericScope(query));
     const index = query.get('route');
     const selected = /^\d+$/.test(index ?? '') && result.routes[Number(index)];
     if (!selected) throw inputError('This diagram is unavailable.', 404);
@@ -282,13 +307,13 @@ export function createCatalogue(imageDb, history, mainDb) {
   }
 
   function genericParts(query) {
-    const [{model, classification}, route] = genericRouteFor(query);
+    const [{model, classification, year}, route] = genericRouteFor(query);
     const pnc = query.get('pnc');
     if (!validHotspots(genericMarkers(route)).some(row => row.pnc === pnc))
       throw inputError('Choose a hotspot on this diagram.');
     const rows = [];
-    const catalogues = [...new Set(route.sources.map(source => source.catalogue))];
-    for (const catalogue of catalogues) {
+    const catalogues = new Map(route.sources.map(source => [source.catalogue,source.classes]));
+    for (const catalogue of catalogues.keys()) {
       // Continuation rows inherit the group codes from their own model and PNC header.
       rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
         cr.supply_condition,cr.classifications_json FROM catalogue_record cr INDEXED BY cat_pnc
@@ -306,12 +331,15 @@ export function createCatalogue(imageDb, history, mainDb) {
     for (const row of rows) {
       const {part_number:partNumber, supply_condition:supply, classifications_json:codes, ...application} = row;
       const rawClasses = JSON.parse(codes ?? '[]') ?? [];
-      if (classification && rawClasses.length && !rawClasses.includes(classification)) continue;
+      const allowed = catalogues.get(row.catalogue);
+      const matching = allowed ? rawClasses.filter(code => allowed.includes(code)) : rawClasses;
+      if (rawClasses.length && !matching.length) continue;
+      if (!overlapsYear(year, row.start_date, row.end_date)) continue;
       if (!labelsByCatalogue.has(row.catalogue)) {
         labelsByCatalogue.set(row.catalogue, classificationLabels(model, row.catalogue));
       }
       const labels = labelsByCatalogue.get(row.catalogue);
-      const classifications = [...new Set(rawClasses.flatMap(code => labels.get(code) ?? [code]))];
+      const classifications = [...new Set(matching.flatMap(code => labels.get(code) ?? [code]))];
       const masked = supply === 'NS' || partNumber === '*';
       const key = !masked && /^[A-Z0-9]{1,17}$/.test(partNumber) ? partNumber : null;
       if (key && !Object.hasOwn(relationships, key)) {
@@ -330,7 +358,7 @@ export function createCatalogue(imageDb, history, mainDb) {
         source_row:{pbook:evidence?.records?.[key]?.pbook},
       });
     }
-    return {model, classification, pnc, partName:pncName(pnc), rows:parts, relationships};
+    return {model, classification, year, pnc, partName:pncName(pnc), rows:parts, relationships};
   }
 
   function image(id) {
@@ -357,5 +385,5 @@ export function createCatalogue(imageDb, history, mainDb) {
   }
 
 
-  return {browse,diagram,image,subgroupThumbnail,resolveParts,genericModels,genericClassifications,genericBrowse,genericParts};
+  return {browse,diagram,image,subgroupThumbnail,resolveParts,genericModels,genericScope,genericClassifications,genericBrowse,genericParts};
 }
