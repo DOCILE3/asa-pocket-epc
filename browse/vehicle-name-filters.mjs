@@ -12,13 +12,55 @@ const sharedFamilies = new Map([
   ['Galant/Aspire', ['Galant']],
   ['Galant/Eterna Sigma Hardtop', ['Galant', 'Eterna']],
   ['Galant/Eterna/Emeraude', ['Galant', 'Eterna']],
-  ['Lancer/Mirage', ['Lancer', 'Mirage']],
   ['Mirage Sedan,Lancer Fiore', ['Lancer', 'Mirage']],
   ['Mirage/Lancer Van/Wagon', ['Lancer', 'Mirage']],
 ]);
 const familyBases = new Set(['Debonair', 'Strada']);
 
+// Exact Japanese ASA VINFO classifications, ordered Lancer then Mirage.
+const lancerMirageSedans = new Map([
+  ['A0168006A/CB1A', [['SFM','SFM4','SKH2','SKJ','SKM','SNH2','SNJ'], ['PKH2','PKJ','PNH2','PNJ']]],
+  ['A0168006A/CB2A', [['SNHE','SNHE2','SNUE','SRHE'], ['PNHE','PNHE2','PNUE','PRHE']]],
+  ['A0168006A/CB3A', [
+    ['SNHD','SNHD2','SNHD3','SNHD4','SNHD5','SNHM','SNHM3','SNPM','SNUD','SRHD','SRHD2','SRHD3','SRHD5','SRHM','SRHM3','SRPM','SRUD'],
+    ['PNHD','PNHD2','PNHD3','PNHD5','PNHM','PNHM3','PNPM','PNUD','PRHD','PRHD2','PRHD3','PRHD5','PRHM','PRHM3','PRPM','PRUD'],
+  ]],
+  ['A0168006A/CB4A', [['SNHH','SNHW','SRHH'], ['PNGH','PNHH','PNHW','PRGH','PRHH']]],
+  ['A0168006A/CB6A', [['SNHM','SNHM3','SNPM','SRHM','SRHM3','SRPM','SRPM2'], ['PNHM','PNHM3','PNPM','PRHM','PRHM3','PRPM','PRPM2']]],
+  ['A0168006A/CB7A', [['SNHT','SRHT'], ['PNHT','PRHT']]],
+  ['A0168006A/CB8A', [['SNHT','SNHT2','SRHT','SRHT2'], ['PNHT','PNHT2','PRHT','PRHT2']]],
+  ['A0168006A/CD3A', [['SNHD','SNHD2','SRHD','SRHD2'], ['PNHD','PNHD2','PRHD','PRHD2']]],
+  ['A0168006A/CD5A', [['SNDF','SNDF4','SNGF','SRGF'], []]],
+  ['A0168006A/CD7A', [['SNHT','SRHT'], ['PNHT','PRHT']]],
+  ['A0168006A/CD8A', [['SNHT','SNHT2','SRHT','SRHT2'], ['PNHT','PNHT2','PRHT','PRHT2']]],
+  ['A016F000A/CK1A', [['SNJE','SNME','SRJE','SRME'], ['PNJE','PRJE']]],
+  ['A016F000A/CK2A', [
+    ['SNJA','SNJM','SNPM','SNUA','SNUM','SNXM','SRJA','SRJM','SRPM','SRUA','SRUM','SRXM','SRXM2','SRXM3'],
+    ['PNJA','PNJM','PNUA','PNUM','PNXM','PRJA','PRJM','PRUA','PRUM','PRXM','PRXM2','PRXM3'],
+  ]],
+  ['A016F000A/CK4A', [['SNHH','SNHW','SRHH','SRHW'], ['PNHH','PNHW','PRHH','PRHW']]],
+  ['A016F000A/CK6A', [['SRXE'], ['PRXE']]],
+  ['A016F000A/CK8A', [['SNXT','SNXT2','SRXT','SRXT2'], ['PNXT','PNXT2','PRXT','PRXT2']]],
+  ['A016F000A/CM2A', [['SNXM','SNXM2','SRXM','SRXM2'], ['PNXM','PNXM2','PRXM','PRXM2']]],
+  ['A016F000A/CM5A', [['SNGF','SRGF'], ['PNGF','PRGF']]],
+  ['A016F000A/CM8A', [['SNXT','SRXT'], ['PNXT','PRXT']]],
+]);
+const drivingSchoolModels = new Set(['CB5AR', 'CB8AR', 'CK5AR', 'CK8AR']);
+
 export const vehicleEntries = rows.flatMap(([name, subVehicle, catalogue, model, start, end, classes]) => {
+  if (name === 'Lancer/Mirage') {
+    const sedans = lancerMirageSedans.get(catalogue + '/' + model);
+    const base = {catalogue, model, start, end};
+    if (sedans) {
+      return ['Lancer', 'Mirage'].map((vehicle, index) => ({
+        ...base, vehicle, subVehicle:'Sedan', classes:sedans[index], shared:false,
+      })).filter(entry => entry.classes.length);
+    }
+    const label = drivingSchoolModels.has(model) ? 'Driving School' : name;
+    return ['Lancer', 'Mirage'].map(vehicle => ({
+      ...base, vehicle, subVehicle:label, classes, shared:true,
+    }));
+  }
   const shared = sharedFamilies.has(name);
   const families = sharedFamilies.get(name) ?? vehicleFamilies.get(name) ?? [name];
   const label = families[0] !== name || familyBases.has(name) ? name : subVehicle;
