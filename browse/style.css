@@ -5,6 +5,7 @@ body { margin:0; padding-bottom:calc(4.5rem + env(safe-area-inset-bottom)); }
 header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem max(1.25rem,calc((100vw - 1180px)/2)); border-bottom:1px solid light-dark(#b7c3ce,#363e49); background:light-dark(#f9fbfc,#1a2027); }
 .brand { font-weight:750; white-space:nowrap; }
 .brand span { color:light-dark(#ae1825,#ff6668); }
+.header-actions { display:flex; align-items:center; gap:.65rem; }
 .app-version { white-space:nowrap; font-weight:700; }
 footer, .search-summary, #status, #diagram-status { color:light-dark(#435161,#bac4cf); }
 .search-summary { margin-block:1rem; overflow-wrap:anywhere; }
