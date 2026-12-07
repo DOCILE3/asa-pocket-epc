@@ -945,8 +945,8 @@ function genericSelection() {
   };
 }
 
-function genericMatches({vehicleName, subVehicle, year, model}) {
-  return matchingVehicleEntries({vehicle:vehicleName,subVehicle,year,model})
+function genericMatches({vehicleName, subVehicle, year, model, includeShared}) {
+  return matchingVehicleEntries({vehicle:vehicleName,subVehicle,year,model,includeShared})
     .filter(entry => genericModels instanceof Set && genericModels.has(entry.model));
 }
 
@@ -959,11 +959,13 @@ function setGenericChoices(field, choices) {
 }
 
 function updateGenericFilters(changed) {
+  const vehicleName = $('generic-vehicle').value;
+  const siblings = genericMatches({vehicleName,includeShared:true});
   if (changed === 'vehicle') {
-    const siblings = genericMatches({vehicleName:$('generic-vehicle').value});
     setGenericChoices('sub-vehicle', [...new Set(siblings.map(row => row.subVehicle).filter(Boolean))].sort());
   }
-  const {vehicleName,subVehicle} = genericSelection();
+  const {subVehicle} = genericSelection();
+  $('generic-shared-note').hidden = Boolean(subVehicle) || !siblings.some(row => row.shared);
   const entries = genericMatches({vehicleName,subVehicle});
   if (changed !== 'year') setGenericChoices('year', availableYears(entries));
   const models = genericMatches({vehicleName,subVehicle,year:$('generic-year').value});
