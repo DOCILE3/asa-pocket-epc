@@ -16,6 +16,10 @@ const specs=[
 const history=new Map();
 let sqlite;
 
+function unavailablePack(message) {
+  return Object.assign(new Error(message), {name:'UnavailableDataPack'});
+}
+
 async function committedFile(root,spec,existingDirectory) {
   let dir,file,log;
   try{
@@ -23,15 +27,15 @@ async function committedFile(root,spec,existingDirectory) {
     file=await dir.getFileHandle(spec.file);
     log=await (await dir.getFileHandle('checkpoints.bin')).getFile();
   }catch(e){
-    if(e.name==='NotFoundError')throw Error(spec.label+' is missing in this Safari storage. Open its import page in this same browser.');
+    if(e.name==='NotFoundError')throw unavailablePack(spec.label+' is missing. Open Settings → Data pack to import it.');
     throw e;
   }
   const count=spec.manifest.hashes.length;
-  if(log.size!==count*8)throw Error(spec.label+' import has not finished. Inspect its saved progress first.');
+  if(log.size!==count*8)throw unavailablePack(spec.label+' import has not finished. Select the same file in Settings to resume.');
   const entries=new DataView(await log.arrayBuffer());
   for(let i=0;i<count;i++){
     if(entries.getUint32(8*i)!==spec.signature || entries.getUint32(8*i+4)!==i+1)
-      throw Error(spec.label+' has an incomplete checkpoint.');
+      throw unavailablePack(spec.label+' has an incomplete checkpoint.');
   }
   return file;
 }
@@ -71,7 +75,8 @@ async function dataPackStatus(root,spec) {
   } catch(error) {
     const status=!directory && error.name==='NotFoundError' ? 'No data pack imported on this device.'
       : error.message || 'Could not check storage.';
-    return {hasCopy:Boolean(directory),status};
+    const unavailable=error.name==='NotFoundError'||error.name==='UnavailableDataPack';
+    return {hasCopy:Boolean(directory),installed:unavailable?false:null,status};
   } finally {
     handle?.close();
   }

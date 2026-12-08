@@ -8,7 +8,7 @@ const sources = {
 };
 const formatSize = bytes => `${(bytes / 1048576).toFixed(0)} MiB`;
 
-export function initDataPackSettings(onChange) {
+export function initDataPackSettings({onChange, onStatus}) {
   let worker, statusRun = 0;
   const packs = new Map([...document.querySelectorAll('[data-data-pack]')].map(section => [
     section.dataset.dataPack, {
@@ -49,6 +49,7 @@ export function initDataPackSettings(onChange) {
         }
         pack.hasCopy = hasCopy;
       }
+      onStatus(statuses);
     } catch {
       if (run !== statusRun) return;
       for (const pack of packs.values()) {

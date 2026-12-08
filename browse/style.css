@@ -108,6 +108,10 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 :root[data-appearance="system"] { color-scheme:light dark; }
 #open-settings { display:grid; place-items:center; width:2.75rem; min-height:2.75rem; padding:0; }
 #settings-page { max-width:39rem; margin-inline:auto; }
+.welcome-page { display:flex; flex-direction:column; justify-content:center; gap:.85rem; max-width:34rem; min-height:max(18rem,calc(100svh - 15rem)); margin-inline:auto; }
+.welcome-page h1,.welcome-page p { margin:0; }
+.welcome-action { min-height:3rem; background:#b71925; border-color:#dc464c; color:#fff; font-weight:700; margin-top:.35rem; }
+.welcome-note { color:light-dark(#435161,#bac4cf); font-size:.9rem; }
 #settings-title { margin-top:1rem; }
 .settings-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-bottom:1px solid light-dark(#b7c3ce,#363e49); margin-bottom:1rem; }
 .settings-tabs button { background:transparent; border:0; border-radius:0; border-bottom:2px solid transparent; }

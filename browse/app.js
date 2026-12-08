@@ -156,16 +156,30 @@ function renderSavedVehicles() {
 
 const settingsTabs = [...$('settings-page').querySelectorAll('[role="tab"]')];
 let settingsReturnPosition;
-const refreshPackStatus = initDataPackSettings(action => {
-  if (action === 'clear') {
-    genericModels = undefined;
-    $('generic-vehicle').disabled = true;
-    $('generic-form').reset();
-    $('clear-chassis').click();
-    $('find-part-form').reset();
-  }
-  if (action === 'import' && !$('panel-generic').hidden) loadGenericModels();
+let needsDataPacks = false;
+const refreshPackStatus = initDataPackSettings({
+  onChange(action) {
+    if (action === 'clear') {
+      genericModels = undefined;
+      $('generic-vehicle').disabled = true;
+      $('generic-form').reset();
+      $('clear-chassis').click();
+      $('find-part-form').reset();
+    }
+    if (action === 'import' && !$('panel-generic').hidden) loadGenericModels();
+  },
+  onStatus(packs) {
+    needsDataPacks = packs.length === 2 && packs.every(pack => pack.installed === false);
+    renderHome();
+  },
 });
+refreshPackStatus();
+
+function renderHome() {
+  const showingSettings = !$('settings-page').hidden;
+  $('search-page').hidden = showingSettings || needsDataPacks;
+  $('welcome-page').hidden = showingSettings || !needsDataPacks;
+}
 
 function selectSettingsTab(tab) {
   for (const choice of settingsTabs) {
@@ -177,13 +191,13 @@ function selectSettingsTab(tab) {
   if (tab.id === 'settings-data-tab') refreshPackStatus();
 }
 
-function showSettings(open) {
+function showSettings(open, tab) {
   if (open) settingsReturnPosition = pagePosition();
-  $('search-page').hidden = open;
   $('settings-page').hidden = !open;
+  renderHome();
   $('open-settings').setAttribute('aria-expanded', String(open));
   if (open) {
-    selectSettingsTab(settingsTabs.find(tab => tab.getAttribute('aria-selected') === 'true'));
+    selectSettingsTab(tab ?? settingsTabs.find(choice => choice.getAttribute('aria-selected') === 'true'));
     window.scrollTo({top:0, behavior:'instant'});
     $('settings-title').focus({preventScroll:true});
   } else {
@@ -194,6 +208,7 @@ function showSettings(open) {
 
 $('open-settings').addEventListener('click', () => showSettings($('settings-page').hidden));
 $('close-settings').addEventListener('click', () => showSettings(false));
+$('welcome-data-pack').addEventListener('click', () => showSettings(true, $('settings-data-tab')));
 for (const [index, tab] of settingsTabs.entries()) {
   tab.addEventListener('click', () => selectSettingsTab(tab));
   tab.addEventListener('keydown', event => {
