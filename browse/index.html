@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.1</title>
+<title>ASA Pocket EPC · v3.1.1</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon.svg">
@@ -14,7 +14,7 @@
 <header>
   <div class="brand"><span>ASA</span> Pocket EPC</div>
   <div class="header-actions">
-    <span class="app-version">v3.1</span>
+    <span class="app-version">v3.1.1</span>
     <button id="open-settings" type="button" aria-label="Settings" aria-controls="settings-page" aria-expanded="false" title="Settings">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9M8 2v6m8 1v6m-6 1v6"/>
@@ -44,13 +44,16 @@
   </div>
   <form id="search">
     <label for="chassis">Chassis Number</label>
-    <div class="input-row"><input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off"><button>Find Chassis</button><button id="clear-chassis" class="clear-search" type="button">Clear</button></div>
+    <input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off">
+    <div class="input-row chassis-actions">
+      <button>Find Chassis</button>
+      <button id="clear-chassis" class="clear-search" type="button">Clear</button>
+      <button id="edit-saved-vehicle" type="button" aria-controls="save-vehicle" aria-expanded="false" hidden>Save Vehicle</button>
+    </div>
   </form>
   <p id="status" role="status"></p>
 <section id="vehicle-panel" hidden>
   <div id="vehicle-choice" hidden><label for="vehicle">Vehicle record</label><select id="vehicle"></select></div>
-  <div id="summary" class="search-summary"></div>
-  <button id="edit-saved-vehicle" type="button" aria-controls="save-vehicle" aria-expanded="false" hidden>Save vehicle</button>
   <form id="save-vehicle" class="saved-vehicles" hidden>
     <label for="vehicle-name">Vehicle name</label>
     <input id="vehicle-name" maxlength="80" autocomplete="off">
@@ -60,6 +63,21 @@
       <button id="remove-saved-vehicle" type="button" hidden>Remove saved vehicle</button>
     </div>
   </form>
+  <div id="summary" class="search-summary"></div>
+  <section id="vehicle-notes" aria-labelledby="vehicle-notes-heading" hidden>
+    <h2 id="vehicle-notes-heading">Notes</h2>
+    <p id="vehicle-notes-text" aria-live="polite"></p>
+    <button id="edit-vehicle-notes" type="button" aria-controls="vehicle-notes-form" aria-expanded="false">Add Notes</button>
+    <form id="vehicle-notes-form" hidden>
+      <label for="vehicle-note">Vehicle note</label>
+      <textarea id="vehicle-note" rows="3" maxlength="1000" placeholder="Add a note about this vehicle"></textarea>
+      <div class="input-row">
+        <button type="submit">Save Notes</button>
+        <button id="cancel-vehicle-notes" type="button">Cancel</button>
+      </div>
+    </form>
+    <p id="vehicle-notes-status" role="status"></p>
+  </section>
 </section>
 <div class="workspace" id="workspace" hidden>
   <section class="browse" aria-label="Browse Catalogue">

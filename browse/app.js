@@ -50,6 +50,7 @@ function groupRoutes(indices, keyFor) {
 }
 let savedVehicles = [], savedVehiclesReady = false, editingChassis;
 const savedVehicleLimit = 8;
+const vehicleNoteLimit = $('vehicle-note').maxLength;
 const savedChassisPattern = /^[A-Z0-9]{1,10}-[A-Z0-9]{1,7}$/;
 const vehicleBackupFormat = 'asa-saved-vehicles';
 
@@ -133,9 +134,14 @@ function accessSavedVehicles(change) {
 
 function updateSaveButton() {
   const button = $('edit-saved-vehicle');
-  button.hidden = !savedVehiclesReady;
-  button.textContent = savedVehicles.some(entry => entry.chassis === data?.chassis)
-    ? 'Edit saved vehicle' : 'Save vehicle';
+  button.hidden = !savedVehiclesReady || !data?.vehicles.length;
+  const entry = savedVehicles.find(vehicle => vehicle.chassis === data?.chassis);
+  button.textContent = entry ? 'Edit Saved Vehicle' : 'Save Vehicle';
+  $('vehicle-notes').hidden = !entry;
+  if (!entry) closeNotesEditor();
+  const note = typeof entry?.note === 'string' ? entry.note : '';
+  $('vehicle-notes-text').textContent = note || 'No notes yet.';
+  $('edit-vehicle-notes').textContent = note ? 'Edit Notes' : 'Add Notes';
 }
 
 function renderSavedVehicles() {
@@ -269,10 +275,12 @@ $('vehicle-backup-file').addEventListener('change', async event => {
     for (const entry of backup.vehicles) {
       const chassis = typeof entry?.chassis === 'string' ? entry.chassis.trim().toUpperCase() : '';
       if (!savedChassisPattern.test(chassis) || typeof entry.nickname !== 'string' ||
-          entry.nickname.length > 80 || incoming.has(chassis)) {
+          entry.nickname.length > 80 || incoming.has(chassis) ||
+          (entry.note !== undefined && (typeof entry.note !== 'string' || entry.note.length > vehicleNoteLimit))) {
         throw Error('The backup contains an invalid or duplicate vehicle.');
       }
-      incoming.set(chassis, {chassis, nickname:entry.nickname.trim() || chassis});
+      const note = entry.note?.trim();
+      incoming.set(chassis, {chassis, nickname:entry.nickname.trim() || chassis, ...(note ? {note} : {})});
     }
     let added = 0;
     savedVehicles = await accessSavedVehicles(entries => {
@@ -313,7 +321,8 @@ async function changeSavedVehicle(remove) {
       if (remaining.length >= savedVehicleLimit) {
         throw Error('You can save up to eight vehicles. Remove one before adding another.');
       }
-      return [...remaining, { chassis, nickname }];
+      const previous = entries.find(entry => entry.chassis === chassis);
+      return [...remaining, { ...previous, chassis, nickname }];
     });
     renderSavedVehicles();
     if (editingChassis === chassis) {
@@ -359,6 +368,65 @@ $('save-vehicle').addEventListener('submit', event => {
   changeSavedVehicle(false);
 });
 $('remove-saved-vehicle').addEventListener('click', () => changeSavedVehicle(true));
+
+const notesForm = $('vehicle-notes-form');
+const notesButton = $('edit-vehicle-notes');
+const noteField = $('vehicle-note');
+const notesStatus = $('vehicle-notes-status');
+
+function closeNotesEditor() {
+  notesForm.hidden = true;
+  notesButton.hidden = false;
+  notesButton.setAttribute('aria-expanded', 'false');
+  notesStatus.textContent = '';
+}
+
+notesButton.addEventListener('click', () => {
+  if (noteField.disabled) return;
+  const entry = savedVehicles.find(vehicle => vehicle.chassis === data?.chassis);
+  if (!entry) return;
+  noteField.value = typeof entry.note === 'string' ? entry.note : '';
+  notesButton.hidden = true;
+  notesButton.setAttribute('aria-expanded', 'true');
+  notesForm.hidden = false;
+  noteField.focus();
+});
+$('cancel-vehicle-notes').addEventListener('click', () => {
+  closeNotesEditor();
+  notesButton.focus();
+});
+notesForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const chassis = data?.chassis;
+  if (!chassis || notesForm.hidden || noteField.disabled) return;
+  const note = noteField.value.trim();
+  const controls = [...notesForm.elements];
+  controls.forEach(control => { control.disabled = true; });
+  try {
+    savedVehicles = await accessSavedVehicles(entries => {
+      if (!entries.some(entry => entry.chassis === chassis)) throw Error('This vehicle is no longer saved.');
+      return entries.map(entry => {
+        if (entry.chassis !== chassis) return entry;
+        const updated = {...entry};
+        if (note) updated.note = note;
+        else delete updated.note;
+        return updated;
+      });
+    });
+    renderSavedVehicles();
+    if (data?.chassis === chassis && !notesForm.hidden) {
+      closeNotesEditor();
+      notesButton.focus();
+    }
+  } catch (error) {
+    if (data?.chassis === chassis && !notesForm.hidden) {
+      notesStatus.textContent = error.message || 'Could not save notes.';
+    }
+  } finally {
+    controls.forEach(control => { control.disabled = false; });
+  }
+});
+
 accessSavedVehicles().then(entries => {
   savedVehicles = entries;
   savedVehiclesReady = true;
@@ -1024,6 +1092,7 @@ $('clear-chassis').addEventListener('click', () => {
   closeVehicleEditor();
   resetCatalogueView();
   data = undefined;
+  updateSaveButton();
   $('vehicle').replaceChildren();
   $('vehicle-choice').hidden = true;
   $('vehicle-panel').hidden = true;
@@ -1039,6 +1108,7 @@ async function findChassis(chassis, {fromSavedVehicle = false} = {}) {
   closeVehicleEditor();
   if (browseOwner === 'vehicles') resetCatalogueView();
   data = undefined;
+  updateSaveButton();
   $('vehicle-panel').hidden = true;
   $('status').textContent = 'Searching for chassis…';
   try {
