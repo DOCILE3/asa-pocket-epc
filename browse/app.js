@@ -1243,15 +1243,13 @@ function renderPartSearch(result, run) {
   const section = $('find-part-results');
   section.replaceChildren();
   if (!result.found) {
-    $('find-part-status').textContent = 'No exact part-number or PNC records found for ' + result.partNumber + '.';
+    $('find-part-status').textContent = 'No exact part number match for ' + result.partNumber + '.';
     return;
   }
-  const models = new Set([...result.partApplications, ...result.pncApplications].map(row => row.model_context).filter(Boolean));
-  const truncated = result.pncApplicationsTruncated || result.partApplicationsTruncated;
+  const models = new Set(result.partApplications.map(row => row.model_context).filter(Boolean));
+  const truncated = result.partApplicationsTruncated;
   $('find-part-status').textContent = 'Catalogue evidence found for ' + result.partNumber + (models.size ? ' · ' + models.size + (truncated ? '+' : '') + ' models shown' : '') + '.';
-  const sourceRows = result.partApplications.length ? result.partApplications : result.pncApplications;
-  const representative = sourceRows[0] ?? {};
-  const searchedByPnc = result.partApplications.length === 0 && result.pncApplications.length > 0;
+  const representative = result.partApplications[0] ?? {};
   const partName = representative.pnc_description || result.partDetails?.part_spec?.text || 'Name unavailable';
   const summary = node('article', '');
   summary.className = 'part-summary';
@@ -1265,8 +1263,8 @@ function renderPartSearch(result, run) {
   preview.append(thumbnail);
   const identity = node('div', '');
   identity.className = 'part-summary-identity';
-  identity.append(node('p', 'Part number: ' + (searchedByPnc ? representative.part_number ?? '—' : result.partNumber)));
-  identity.append(node('p', 'PNC: ' + (representative.pnc ?? (searchedByPnc ? result.partNumber : '—'))));
+  identity.append(node('p', 'Part number: ' + result.partNumber));
+  identity.append(node('p', 'PNC: ' + (representative.pnc ?? '—')));
   identity.append(node('p', 'Part name: ' + partName));
   summary.append(preview, identity);
   section.append(summary);
@@ -1295,22 +1293,18 @@ function renderPartSearch(result, run) {
     for (const item of result.relatedParts) list.append(node('li', (item.part_number ?? 'Unknown number') + ' · ' + item.relation));
     detailSection.append(list);
   }
-  const addApplications = (heading, rows, wasTruncated, includePart) => {
-    if (!rows.length) return;
-    detailSection.append(node('h2', heading));
+  if (result.partApplications.length) {
+    detailSection.append(node('h2', 'Catalogue entries using part number ' + result.partNumber));
     const wrap = node('div', '');
     wrap.className = 'table-wrap';
     const table = document.createElement('table');
-    const labels = includePart
-      ? ['Part number', 'Model', 'PNC', 'Group', 'Subgroup', 'Start · end', 'Qty', 'Option']
-      : ['Model', 'PNC', 'Group', 'Subgroup', 'Start · end', 'Qty', 'Option'];
+    const labels = ['Model', 'PNC', 'Group', 'Subgroup', 'Start · end', 'Qty', 'Option'];
     const header = table.createTHead().insertRow();
     for (const label of labels) header.append(node('th', label));
     const body = table.createTBody();
-    for (const row of rows) {
+    for (const row of result.partApplications) {
       const tr = body.insertRow();
       const values = [
-        ...(includePart ? [row.part_number ?? '—'] : []),
         row.model_context ?? '—',
         [row.pnc ?? '—', row.pnc_description].filter(Boolean).join(' · '),
         row.main_group ?? '—', row.sub_group ?? '—',
@@ -1321,10 +1315,8 @@ function renderPartSearch(result, run) {
     }
     wrap.append(table);
     detailSection.append(wrap);
-    if (wasTruncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries. Narrow the search to see fewer results.'));
-  };
-  addApplications('Catalogue entries using part number ' + result.partNumber, result.partApplications, result.partApplicationsTruncated, false);
-  addApplications('Catalogue entries for PNC ' + result.partNumber, result.pncApplications, result.pncApplicationsTruncated, true);
+    if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
+  }
   detailSection.append(node('p', 'These are catalogue records from the chassis data pack. They are not chassis-specific fitment confirmation; stored replacement references do not prove interchangeability.'));
   if (representative.main_group && representative.sub_group) {
     get('/api/subgroup-thumbnail', {group:representative.main_group, subgroup:representative.sub_group})
@@ -1349,7 +1341,7 @@ $('find-part-form').addEventListener('submit', async event => {
   event.preventDefault();
   const run = ++partSearchRun;
   const partNumber = $('find-part-number').value.trim();
-  $('find-part-status').textContent = 'Searching the imported chassis catalogue by part number and PNC…';
+  $('find-part-status').textContent = 'Searching by part number…';
   clearPartSearchResults();
   try {
     const result = await get('/api/find-part', {partNumber});
