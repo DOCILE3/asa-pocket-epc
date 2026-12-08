@@ -2,8 +2,10 @@ import {get,loadImage,releaseImage} from './browser.js';
 import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-name-filters.mjs';
 import {setAppearance} from '../appearance.js';
 import {initDataPackSettings} from './settings-data-packs.js';
+import {initPartsList} from './parts-list.js';
 const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
+const addPartButton = initPartsList();
 
 let data, vehicleIndex = 0, routeIndex, activeDiagram;
 let searchRun = 0, diagramRun = 0, partsRun = 0;
@@ -909,10 +911,12 @@ function renderParts(result) {
   const blockers = [...new Set([...view.blockers, ...view.baseline_blockers])];
   if (blockers.length) section.append(node('p', 'Open conditions: ' + blockers.join(', ')));
   if (!view.physical_rows.length) return;
-  appendPartTable(section, view.physical_rows);
+  appendPartTable(section, view.physical_rows, {
+    name:result.partName, pnc:result.pnc, context:[result.model,data?.chassis].filter(Boolean).join(' · '),
+  });
 }
 
-function appendPartTable(section, parts) {
+function appendPartTable(section, parts, identity) {
   const wrap = node('div', '');
   wrap.className = 'table-wrap';
   const table = node('table', '');
@@ -939,11 +943,17 @@ function appendPartTable(section, parts) {
     }
     row.insertCell().textContent = part.quantity ?? '—';
     const specCell = row.insertCell();
-    specCell.textContent = [details?.part_spec?.text, part.supply_label, details?.remarks?.text, details?.color?.text]
-      .filter(Boolean).join(' · ') || '—';
+    const spec = [details?.part_spec?.text, part.supply_label, details?.remarks?.text, details?.color?.text]
+      .filter(Boolean).join(' · ');
+    specCell.textContent = spec || '—';
+    const item = {...identity, number:part.display_part_number, spec, catalogueQty:part.quantity};
+    if (part.quantity !== 'Varies') {
+      const add = addPartButton(item);
+      if (add) specCell.append(add);
+    }
     if (part.applications?.length) {
       const more = node('details', '');
-      more.append(node('summary', 'Catalogue details'));
+      more.append(node('summary', part.quantity === 'Varies' ? 'Choose catalogue row' : 'Catalogue details'));
       const entries = node('ul', '');
       entries.className = 'pnc-applications';
       for (const application of part.applications) {
@@ -952,6 +962,15 @@ function appendPartTable(section, parts) {
         for (const label of classifications) entry.append(node('div', label));
         entry.append(node('div', 'Option: ' + (application.opc || '—')),
           node('div', [application.start_date ?? '—', application.end_date ?? '—'].join(' - ')));
+        if (part.quantity === 'Varies') {
+          entry.append(node('div', 'Catalogue qty: ' + (application.quantity ?? '—')));
+          const add = addPartButton({...item, number:application.display_part_number,
+            catalogueQty:application.quantity,
+            context:[identity.context, ...classifications, application.opc && 'Option ' + application.opc,
+              [application.start_date,application.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
+          }, 'Add This Row');
+          if (add) entry.append(add);
+        }
         entries.append(entry);
       }
       more.append(entries);
@@ -988,7 +1007,7 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       applications,
     });
   }
-  appendPartTable(section, parts);
+  appendPartTable(section, parts, {name:partName, pnc, context:[model,classification,year].filter(Boolean).join(' · ')});
 }
 
 async function showParts(pnc) {
@@ -1337,6 +1356,15 @@ function renderPartSearch(result, run) {
   identity.append(node('p', 'Part number: ' + result.partNumber));
   identity.append(node('p', 'PNC: ' + (representative.pnc ?? '—')));
   identity.append(node('p', 'Part name: ' + partName));
+  const quantities = new Set(result.partApplications.map(row => row.quantity));
+  const pncs = new Set(result.partApplications.map(row => row.pnc).filter(Boolean));
+  const add = addPartButton({number:result.partNumber, name:partName,
+    pnc:!truncated && pncs.size === 1 ? representative.pnc : undefined,
+    context:!truncated && models.size === 1 ? representative.model_context : '',
+    catalogueQty:!truncated && quantities.size === 1 ? representative.quantity : undefined,
+    spec:result.partDetails?.part_spec?.text,
+  });
+  if (add) identity.append(add);
   summary.append(preview, identity);
   section.append(summary);
   const applicable = node('details', '');
