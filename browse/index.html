@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.1.1</title>
+<title>ASA Pocket EPC · v3.2.0</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon.svg">
@@ -14,7 +14,8 @@
 <header>
   <div class="brand"><span>ASA</span> Pocket EPC</div>
   <div class="header-actions">
-    <span class="app-version">v3.1.1</span>
+    <button id="open-parts-list" type="button" data-open-parts-list>Parts List <span data-parts-count>0</span></button>
+    <span class="app-version">v3.2.0</span>
     <button id="open-settings" type="button" aria-label="Settings" aria-controls="settings-page" aria-expanded="false" title="Settings">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9M8 2v6m8 1v6m-6 1v6"/>
@@ -135,7 +136,10 @@
   <div id="generic-model-results" class="input-row" aria-label="Matching model catalogues" hidden></div>
 </section>
 <dialog id="parts-dialog" aria-label="Parts candidates">
-  <form method="dialog"><button aria-label="Close parts">Close</button></form>
+  <div class="input-row parts-dialog-actions">
+    <button type="button" data-open-parts-list>Parts List <span data-parts-count>0</span></button>
+    <form method="dialog"><button aria-label="Close parts">Close</button></form>
+  </div>
   <section id="parts" aria-live="polite"></section>
 </dialog>
 </div>
@@ -192,6 +196,30 @@
     </section>
   </section>
 </section>
+<dialog id="parts-list-dialog" aria-labelledby="parts-list-title">
+  <div class="parts-list-toolbar">
+    <h2 id="parts-list-title">Parts List</h2>
+    <button type="button" id="close-parts-list">Close</button>
+  </div>
+  <div id="parts-list-draft">
+    <label for="parts-list-filter">Search Parts List</label>
+    <input id="parts-list-filter" type="search" placeholder="Part number, name or PNC">
+    <div class="parts-list-columns" aria-hidden="true"><span>Part</span><span>Order Qty</span></div>
+    <div id="parts-list-rows"></div>
+    <p id="parts-list-empty" hidden></p>
+    <button type="button" id="preview-order-sheet">Preview Order Sheet</button>
+  </div>
+  <section id="order-sheet" aria-labelledby="order-sheet-title" hidden>
+    <h3 id="order-sheet-title">Order Sheet</h3>
+    <div id="order-sheet-rows"></div>
+    <div class="input-row">
+      <button type="button" id="back-to-parts-list">‹ Back</button>
+      <button type="button" id="copy-order-sheet">Copy Order Sheet</button>
+      <button type="button" id="print-order-sheet">Print</button>
+    </div>
+  </section>
+  <p id="parts-list-status" role="status"></p>
+</dialog>
 </main>
 <footer>Experimental candidate results. Verify fitment before ordering.</footer>
 </body>
