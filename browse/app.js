@@ -135,7 +135,8 @@ function accessSavedVehicles(change) {
 function updateSaveButton() {
   const button = $('edit-saved-vehicle');
   button.hidden = !savedVehiclesReady || !data?.vehicles.length;
-  const entry = savedVehicles.find(vehicle => vehicle.chassis === data?.chassis);
+  const entry = data?.vehicles.length ? savedVehicles.find(vehicle => vehicle.chassis === data.chassis) : undefined;
+  if (entry) $('saved-chassis').value = entry.chassis;
   button.textContent = entry ? 'Edit Saved Vehicle' : 'Save Vehicle';
   $('vehicle-notes').hidden = !entry;
   if (!entry) closeNotesEditor();
