@@ -17,7 +17,7 @@ main { width:min(1180px,calc(100% - 2.5rem)); margin:2rem auto; }
 h1 { margin:0 0 1.1rem; font-size:2rem; }
 h2 { margin:0 0 1rem; font-size:1.22rem; }
 label { display:block; margin:0 0 .4rem; font-weight:650; }
-input,select,button { font:inherit; color:inherit; padding:.66rem .8rem; border-radius:.45rem; border:1px solid light-dark(#8595a7,#566474); background:light-dark(#eef3f7,#14191f); }
+input,select,button,textarea { font:inherit; color:inherit; padding:.66rem .8rem; border-radius:.45rem; border:1px solid light-dark(#8595a7,#566474); background:light-dark(#eef3f7,#14191f); }
 input { width:min(22rem,100%); text-transform:uppercase; }
 .input-row { display:flex; flex-wrap:wrap; gap:.5rem; }
 .saved-vehicles { margin:0 0 1rem; }
@@ -36,10 +36,18 @@ input { width:min(22rem,100%); text-transform:uppercase; }
 #generic-status:empty { display:none; }
 #save-vehicle { margin-top:.75rem; }
 #vehicle-name { text-transform:none; margin-bottom:.5rem; }
-#edit-saved-vehicle { margin-bottom:1rem; }
+.chassis-actions { margin-top:.5rem; flex-wrap:nowrap; }
+.chassis-actions button { min-height:44px; min-width:0; }
+@media(max-width:400px) { .chassis-actions button { padding-inline:.45rem; } }
+#vehicle-panel:has(#vehicle-notes:not([hidden])) #summary { margin-bottom:.5rem; }
+#vehicle-notes h2 { margin:0 0 .25rem; font-size:1rem; }
+#vehicle-notes-text { margin:0 0 .5rem; color:light-dark(#435161,#bac4cf); white-space:pre-wrap; overflow-wrap:anywhere; }
+#vehicle-note { display:block; width:min(100%,32rem); margin-bottom:.5rem; resize:vertical; }
+#vehicle-notes-status:empty { display:none; }
 button:disabled { cursor:default; opacity:.65; }
 button { cursor:pointer; }
 form button { color:#fff; background:#ba242b; border-color:#dc464c; font-weight:700; }
+#edit-saved-vehicle { color:inherit; background:light-dark(#eef3f7,#14191f); border-color:light-dark(#8595a7,#566474); }
 button[aria-pressed="true"] { border-color:#ff7779; }
 :focus-visible { outline:2px solid #ff6668; outline-offset:2px; }
 .pointer-navigation :focus { outline:none; }
