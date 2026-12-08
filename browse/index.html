@@ -32,19 +32,19 @@
 <div id="search-page">
 <nav class="search-tabs" role="tablist" aria-label="Search type">
   <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">Vehicles</button>
-  <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find a part</button>
-  <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic search</button>
+  <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find A Part</button>
+  <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic Search</button>
 </nav>
 <section id="panel-vehicles" class="search tab-panel" role="tabpanel" aria-labelledby="tab-vehicles" tabindex="0">
   <h1>Vehicles</h1>
   <div id="saved-vehicles" class="saved-vehicles">
-    <label for="saved-chassis">Saved vehicles</label>
+    <label for="saved-chassis">Saved Vehicles</label>
     <select id="saved-chassis" disabled><option value="">Loading saved vehicles…</option></select>
     <p id="saved-status" role="status"></p>
   </div>
   <form id="search">
-    <label for="chassis">Chassis number</label>
-    <div class="input-row"><input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off"><button>Find chassis</button><button id="clear-chassis" class="clear-search" type="button">Clear</button></div>
+    <label for="chassis">Chassis Number</label>
+    <div class="input-row"><input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off"><button>Find Chassis</button><button id="clear-chassis" class="clear-search" type="button">Clear</button></div>
   </form>
   <p id="status" role="status"></p>
 <section id="vehicle-panel" hidden>
@@ -88,17 +88,16 @@
 </div>
 </section>
 <section id="panel-find-part" class="tab-panel" role="tabpanel" aria-labelledby="tab-find-part" tabindex="0" hidden>
-  <h1>Find a part</h1>
+  <h1>Find A Part</h1>
   <form id="find-part-form">
     <label for="find-part-number">Part Number</label>
-    <div class="input-row"><input id="find-part-number" name="partNumber" maxlength="17" required placeholder="e.g. MR166160" spellcheck="false" autocomplete="off"><button>Find part</button><button class="clear-search" type="reset">Clear</button></div>
+    <div class="input-row"><input id="find-part-number" name="partNumber" maxlength="17" required placeholder="e.g. MR166160" spellcheck="false" autocomplete="off"><button>Find Part</button><button class="clear-search" type="reset">Clear</button></div>
   </form>
   <p id="find-part-status" role="status" aria-live="polite"></p>
   <section id="find-part-results" aria-live="polite"></section>
 </section>
 <section id="panel-generic" class="tab-panel" role="tabpanel" aria-labelledby="tab-generic" tabindex="0" hidden>
-  <h1>Generic search</h1>
-  <p>Browse parts by model without a chassis number.</p>
+  <h1>Generic Search</h1>
   <form id="generic-form">
     <div class="generic-fields">
       <label>Vehicle Name<select id="generic-vehicle" required disabled><option value="">Choose vehicle</option></select></label>
