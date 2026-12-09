@@ -92,8 +92,12 @@ button[aria-pressed="true"] { border-color:#ff7779; }
 .table-wrap { overflow-x:auto; }
 table { border-collapse:collapse; width:100%; }
 th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bfcc,#46515f); vertical-align:top; }
-#parts-dialog { width:min(46rem,calc(100% - 2rem)); max-height:85dvh; padding:1rem; border:1px solid light-dark(#8595a7,#566474); border-radius:.7rem; color:inherit; background:light-dark(#f9fbfc,#1a2027); }
-#parts-dialog.generic-pnc-popup { position:fixed; inset-block:7.5dvh auto; margin-block:0; overflow-anchor:none; }
+#parts-dialog {
+  position:fixed; inset-block:7.5dvh auto; margin-block:0; overflow-anchor:none;
+  width:min(46rem,calc(100% - 2rem)); max-height:85dvh; padding:1rem;
+  border:1px solid light-dark(#8595a7,#566474); border-radius:.7rem;
+  color:inherit; background:light-dark(#f9fbfc,#1a2027);
+}
 #parts-dialog::backdrop { background:#000a; }
 #parts-dialog form { display:flex; justify-content:flex-end; margin-bottom:1rem; }
 .pnc-part-name { margin:-.5rem 0 1rem; }
