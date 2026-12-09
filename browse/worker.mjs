@@ -143,7 +143,7 @@ async function dispatch(request){
           case '/api/generic/classifications': return service.genericClassifications(query);
           case '/api/generic/browse': return service.genericBrowse(query.get('model'), query.get('classification') ?? '', service.genericScope(query));
           case '/api/generic/parts': return service.genericParts(query);
-          case '/api/subgroup-thumbnail': return service.subgroupThumbnail(query.get('group')??'',query.get('subgroup')??'');
+          case '/api/part-thumbnail': return service.partThumbnail(query.get('partNumber'));
           case '/api/diagram': return service.diagram(query);
           case '/api/image': return service.image(query.get('id')??'');
           case '/api/parts': return await service.resolveParts(query);

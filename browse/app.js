@@ -1409,11 +1409,9 @@ function renderPartSearch(result, run) {
   summary.className = 'part-summary';
   const thumbnail = node('img', '');
   thumbnail.className = 'part-summary-thumbnail';
-  thumbnail.alt = representative.main_group && representative.sub_group
-    ? 'Subgroup ' + representative.main_group + '-' + representative.sub_group + ' illustration'
-    : 'Subgroup illustration unavailable';
   const preview = node('div', '');
   preview.className = 'part-summary-preview';
+  preview.hidden = true;
   preview.append(thumbnail);
   const identity = node('div', '');
   identity.className = 'part-summary-identity';
@@ -1481,11 +1479,16 @@ function renderPartSearch(result, run) {
     if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
   }
   detailSection.append(node('p', 'These are catalogue records from the chassis data pack. They are not chassis-specific fitment confirmation; stored replacement references do not prove interchangeability.'));
-  if (representative.main_group && representative.sub_group) {
-    get('/api/subgroup-thumbnail', {group:representative.main_group, subgroup:representative.sub_group})
-      .then(id => { if (id && run === partSearchRun && thumbnail.isConnected) return loadImage(thumbnail, id, () => run === partSearchRun && thumbnail.isConnected); })
-      .catch(() => {});
-  }
+  if (!result.partApplications.length) return;
+  const isCurrent = () => run === partSearchRun && thumbnail.isConnected;
+  get('/api/part-thumbnail', {partNumber:result.partNumber}).then(async asset => {
+    if (!asset || !isCurrent()) return;
+    thumbnail.alt = 'Subgroup ' + asset.group + '-' + asset.subgroup + ' illustration';
+    await loadImage(thumbnail, asset.id, isCurrent);
+    if (!isCurrent()) return;
+    await thumbnail.decode();
+    if (isCurrent()) preview.hidden = false;
+  }).catch(() => { if (isCurrent()) releaseImage(thumbnail); });
 }
 
 function clearPartSearchResults() {
