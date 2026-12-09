@@ -26,6 +26,70 @@ function contextText(line) {
   return [line.context, line.pnc && 'PNC ' + line.pnc].filter(Boolean).join(' · ');
 }
 
+function enableSwipeRemoval(track, bar, removeButton, removeLine, openReveal) {
+  let gesture;
+  let revealed = false;
+  let suppressClick = false;
+  const revealWidth = () => removeButton.offsetWidth;
+  const move = distance => bar.style.setProperty('--parts-row-shift', -distance + 'px');
+
+  function reveal(open) {
+    revealed = open;
+    track.toggleAttribute('data-revealed', open);
+    move(open ? revealWidth() : 0);
+    if (open) openReveal(closeReveal);
+  }
+  const closeReveal = () => reveal(false);
+
+  bar.addEventListener('pointerdown', event => {
+    suppressClick = false;
+    if (!event.isPrimary || event.pointerType !== 'touch' || event.target.closest('input')) return;
+    gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, dragging:false};
+  });
+  bar.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.dragging) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { gesture = undefined; return; }
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.3 || (!revealed && dx > 0)) return;
+      gesture.dragging = true;
+      suppressClick = true;
+      track.setAttribute('data-swiping', '');
+      bar.setPointerCapture(event.pointerId);
+    }
+    const offset = revealed ? revealWidth() : 0;
+    move(Math.min(bar.clientWidth, Math.max(0, offset - dx)));
+  });
+  function finish(event, cancelled) {
+    if (gesture?.id !== event.pointerId) return;
+    const {dragging, x} = gesture;
+    gesture = undefined;
+    if (!dragging) return;
+    track.removeAttribute('data-swiping');
+    if (cancelled) { move(revealed ? revealWidth() : 0); return; }
+    const distance = x - event.clientX;
+    if (distance >= Math.max(110, bar.clientWidth * .6)) {
+      closeReveal();
+      removeLine();
+    } else if (distance >= 28) {
+      reveal(true);
+    } else if (distance <= -24) {
+      closeReveal();
+    } else {
+      move(revealed ? revealWidth() : 0);
+    }
+  }
+  bar.addEventListener('pointerup', event => finish(event, false));
+  bar.addEventListener('pointercancel', event => finish(event, true));
+  bar.addEventListener('click', event => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
 export function initPartsList() {
   const dialog = byId('parts-list-dialog');
   const filter = byId('parts-list-filter');
@@ -34,6 +98,7 @@ export function initPartsList() {
   const status = byId('parts-list-status');
   const preview = byId('preview-order-sheet');
   let lines = [];
+  let closeOpenSwipe;
 
   function updateCount() {
     for (const count of document.querySelectorAll('[data-parts-count]')) count.textContent = lines.length;
@@ -91,21 +156,30 @@ export function initPartsList() {
     for (const item of metadata) details.append(element('p', item));
     const remove = element('button', 'Remove');
     remove.type = 'button';
-    remove.addEventListener('click', async () => {
+    const swipeRemove = element('button', 'Remove');
+    swipeRemove.type = 'button';
+    swipeRemove.className = 'parts-list-swipe-remove';
+    swipeRemove.setAttribute('aria-label', 'Remove ' + line.number);
+    async function removeLine() {
+      if (remove.disabled) return;
       remove.disabled = true;
+      swipeRemove.disabled = true;
       try {
         lines = await changeLines(current => current.filter(entry => entry.id !== line.id));
         updateCount();
         const next = row.nextElementSibling || row.previousElementSibling;
         row.remove();
         renderEmpty();
-        (next?.querySelector('button') ?? filter).focus({preventScroll:true});
+        (next?.querySelector('.parts-list-line button') ?? filter).focus({preventScroll:true});
       } catch {
         status.textContent = 'Could not remove this part. Try again.';
       } finally {
         remove.disabled = false;
+        swipeRemove.disabled = false;
       }
-    });
+    }
+    remove.addEventListener('click', removeLine);
+    swipeRemove.addEventListener('click', removeLine);
     details.append(notesLabel, remove);
     toggle.addEventListener('click', () => {
       const open = details.hidden;
@@ -113,7 +187,14 @@ export function initPartsList() {
       toggle.setAttribute('aria-expanded', String(open));
       arrow.textContent = open ? '⌃' : '⌄';
     });
-    row.append(bar, details);
+    const track = element('div', '');
+    track.className = 'parts-list-swipe';
+    track.append(swipeRemove, bar);
+    enableSwipeRemoval(track, bar, swipeRemove, removeLine, closeReveal => {
+      if (closeOpenSwipe !== closeReveal) closeOpenSwipe?.();
+      closeOpenSwipe = closeReveal;
+    });
+    row.append(track, details);
     return row;
   }
 
@@ -125,6 +206,7 @@ export function initPartsList() {
   }
 
   function renderDraft() {
+    closeOpenSwipe = undefined;
     const query = filter.value.trim().toLowerCase();
     const matches = lines.filter(line => [line.number,line.name,line.pnc].join(' ').toLowerCase().includes(query));
     byId('parts-list-rows').replaceChildren(...matches.map(draftRow));
