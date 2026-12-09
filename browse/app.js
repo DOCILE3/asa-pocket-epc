@@ -924,37 +924,44 @@ function renderParts(result) {
   const view = result.presentation;
   renderPartHeading(section, result);
   const status = {
-    single_candidate: 'One candidate', review_alternatives: 'Review alternatives',
+    review_alternatives: 'Review alternatives',
     no_candidate_under_supported_rules: 'No candidate under supported rules',
     unresolved_no_candidate: 'Unresolved lookup',
     vehicle_not_found: 'Vehicle not found', ambiguous_vehicle: 'Ambiguous vehicle',
   };
-  section.append(node('p', status[view.status] ?? view.status));
+  if (view.status !== 'single_candidate') section.append(node('p', status[view.status] ?? view.status));
   const blockers = [...new Set([...view.blockers, ...view.baseline_blockers])];
   if (blockers.length) section.append(node('p', 'Open conditions: ' + blockers.join(', ')));
   if (!view.physical_rows.length) return;
-  appendPartTable(section, view.physical_rows, {
+  const parts = view.physical_rows.map(part => ({
+    ...part,
+    applications: [{
+      classifications: part.source_row?.physical?.classifications,
+      opc: part.opc,
+      start_date: part.start_date,
+      end_date: part.end_date,
+    }],
+  }));
+  appendPartTable(section, parts, {
     name:result.partName, pnc:result.pnc, context:[result.model,data?.chassis].filter(Boolean).join(' · '),
   });
 }
 
-function appendPartTable(section, parts, identity, {compact = false} = {}) {
+function appendPartTable(section, parts, identity) {
   const wrap = node('div', '');
   wrap.className = 'table-wrap';
   const table = node('table', '');
-  if (compact) table.className = 'pnc-compact';
+  table.className = 'pnc-compact';
   const header = table.createTHead().insertRow();
   for (const label of ['Part Number', 'Qty', 'Part Spec']) {
     const th = node('th', label);
     th.scope = 'col';
     header.append(th);
   }
-  if (compact) {
-    const actions = node('th', '');
-    actions.scope = 'col';
-    actions.setAttribute('aria-label', 'Parts List actions');
-    header.append(actions);
-  }
+  const actions = node('th', '');
+  actions.scope = 'col';
+  actions.setAttribute('aria-label', 'Parts List actions');
+  header.append(actions);
   const body = table.createTBody();
   for (const part of parts) {
     const row = body.insertRow();
@@ -977,8 +984,8 @@ function appendPartTable(section, parts, identity, {compact = false} = {}) {
     specCell.textContent = spec || '—';
     const item = {...identity, number:part.display_part_number, spec, catalogueQty:part.quantity};
     const varies = part.quantity === 'Varies';
-    const actionCell = compact ? row.insertCell() : specCell;
-    const add = varies ? null : addPartButton(item, compact ? 'Add' : undefined);
+    const actionCell = row.insertCell();
+    const add = varies ? null : addPartButton(item, 'Add');
     if (add) actionCell.append(add);
     if (part.applications?.length) {
       const entries = node('ul', '');
@@ -995,48 +1002,42 @@ function appendPartTable(section, parts, identity, {compact = false} = {}) {
             catalogueQty:application.quantity,
             context:[identity.context, ...classifications, application.opc && 'Option ' + application.opc,
               [application.start_date,application.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
-          }, compact ? 'Add' : 'Add This Row');
+          }, 'Add');
           if (add) entry.append(add);
         }
         entries.append(entry);
       }
-      if (compact) {
-        const detailRow = body.insertRow();
-        detailRow.className = 'pnc-compact-details';
-        detailRow.id = 'pnc-details-' + row.rowIndex;
-        detailRow.hidden = true;
-        const detailCell = detailRow.insertCell();
-        detailCell.colSpan = 4;
-        const label = varies ? 'Choose catalogue row' : 'Catalogue details';
-        detailCell.append(node('strong', label), entries);
-        const toggle = node('button', '');
-        toggle.type = 'button';
-        toggle.className = 'pnc-detail-toggle';
-        toggle.setAttribute('aria-label', label + ' for ' + number.textContent);
-        const arrow = node('span', '▸');
-        arrow.setAttribute('aria-hidden', 'true');
-        number.replaceWith(toggle);
-        toggle.append(arrow, number);
-        const triggers = [toggle];
-        if (varies && entries.querySelector('.add-to-parts-list')) {
-          const choose = node('button', 'Choose');
-          choose.type = 'button';
-          actionCell.append(choose);
-          triggers.push(choose);
-        }
-        for (const trigger of triggers) {
-          trigger.setAttribute('aria-controls', detailRow.id);
-          trigger.setAttribute('aria-expanded', 'false');
-          trigger.addEventListener('click', () => {
-            detailRow.hidden = !detailRow.hidden;
-            arrow.textContent = detailRow.hidden ? '▸' : '▾';
-            for (const control of triggers) control.setAttribute('aria-expanded', String(!detailRow.hidden));
-          });
-        }
-      } else {
-        const more = node('details', '');
-        more.append(node('summary', varies ? 'Choose catalogue row' : 'Catalogue details'), entries);
-        specCell.append(more);
+      const detailRow = body.insertRow();
+      detailRow.className = 'pnc-compact-details';
+      detailRow.id = 'pnc-details-' + row.rowIndex;
+      detailRow.hidden = true;
+      const detailCell = detailRow.insertCell();
+      detailCell.colSpan = 4;
+      const label = varies ? 'Choose catalogue row' : 'Catalogue details';
+      detailCell.append(node('strong', label), entries);
+      const toggle = node('button', '');
+      toggle.type = 'button';
+      toggle.className = 'pnc-detail-toggle';
+      toggle.setAttribute('aria-label', label + ' for ' + number.textContent);
+      const arrow = node('span', '▸');
+      arrow.setAttribute('aria-hidden', 'true');
+      number.replaceWith(toggle);
+      toggle.append(arrow, number);
+      const triggers = [toggle];
+      if (varies && entries.querySelector('.add-to-parts-list')) {
+        const choose = node('button', 'Choose');
+        choose.type = 'button';
+        actionCell.append(choose);
+        triggers.push(choose);
+      }
+      for (const trigger of triggers) {
+        trigger.setAttribute('aria-controls', detailRow.id);
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.addEventListener('click', () => {
+          detailRow.hidden = !detailRow.hidden;
+          arrow.textContent = detailRow.hidden ? '▸' : '▾';
+          for (const control of triggers) control.setAttribute('aria-expanded', String(!detailRow.hidden));
+        });
       }
     }
   }
@@ -1069,7 +1070,7 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       applications,
     });
   }
-  appendPartTable(section, parts, {name:partName, pnc, context:[model,classification,year].filter(Boolean).join(' · ')}, {compact:true});
+  appendPartTable(section, parts, {name:partName, pnc, context:[model,classification,year].filter(Boolean).join(' · ')});
 }
 
 async function showParts(pnc) {
@@ -1081,7 +1082,6 @@ async function showParts(pnc) {
   for (const marker of $('overlays').children) marker.setAttribute('aria-pressed', String(marker.dataset.pnc === pnc));
   if (!dialog.open) {
     partsPosition = { position:pagePosition(), diagramRun };
-    dialog.classList.toggle('generic-pnc-popup', generic);
     dialog.showModal();
   }
   $('parts').replaceChildren(node('p', 'Looking up PNC ' + pnc + '…'));
