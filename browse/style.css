@@ -93,6 +93,7 @@ button[aria-pressed="true"] { border-color:#ff7779; }
 table { border-collapse:collapse; width:100%; }
 th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bfcc,#46515f); vertical-align:top; }
 #parts-dialog { width:min(46rem,calc(100% - 2rem)); max-height:85dvh; padding:1rem; border:1px solid light-dark(#8595a7,#566474); border-radius:.7rem; color:inherit; background:light-dark(#f9fbfc,#1a2027); }
+#parts-dialog.generic-pnc-popup { position:fixed; inset-block:7.5dvh auto; margin-block:0; overflow-anchor:none; }
 #parts-dialog::backdrop { background:#000a; }
 #parts-dialog form { display:flex; justify-content:flex-end; margin-bottom:1rem; }
 .pnc-part-name { margin:-.5rem 0 1rem; }
@@ -104,7 +105,6 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bf
 #parts td details { margin-top:.35rem; }
 .pnc-applications { list-style:none; margin:.45rem 0 0; padding:0; overflow-wrap:anywhere; }
 .pnc-applications li + li { border-top:1px solid light-dark(#b0bfcc,#46515f); margin-top:.45rem; padding-top:.45rem; }
-.pnc-compact-note { color:light-dark(#435161,#bac4cf); font-size:.9rem; margin:.5rem 0; }
 .pnc-compact { font-size:.9rem; }
 .pnc-compact th,.pnc-compact td { padding:.2rem .25rem; vertical-align:middle; overflow-wrap:anywhere; }
 .pnc-compact :is(th,td):nth-child(2) { text-align:center; }
