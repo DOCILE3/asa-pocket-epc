@@ -201,12 +201,13 @@ export function initPartsList() {
     const button = element('button', label);
     button.type = 'button';
     button.className = 'add-to-parts-list';
-    button.setAttribute('aria-label', label + ' · ' + number);
+    button.setAttribute('aria-label', (label === 'Add' ? 'Add to Parts List' : label) + ' · ' + number);
     const feedback = element('span', '');
     feedback.className = 'parts-list-feedback';
     feedback.setAttribute('role', 'status');
     button.addEventListener('click', async () => {
       button.disabled = true;
+      feedback.classList.remove('parts-list-error');
       try {
         const item = {...part, id:crypto.randomUUID(), number, name:part.name || 'Name unavailable',
           orderQty:catalogueOrderQuantity(part.catalogueQty), note:''};
@@ -214,6 +215,7 @@ export function initPartsList() {
         updateCount();
         feedback.textContent = 'Added · Order Qty ' + item.orderQty;
       } catch {
+        feedback.classList.add('parts-list-error');
         feedback.textContent = 'Could not add this part. Try again.';
       } finally {
         button.disabled = false;
