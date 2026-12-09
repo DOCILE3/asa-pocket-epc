@@ -167,6 +167,7 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .parts-list-feedback { display:block; color:light-dark(#435161,#bac4cf); }
 .parts-list-feedback:empty, #parts-list-status:empty { display:none; }
 #parts-list-dialog {
+  position:fixed; inset-block:5dvh auto; margin-block:0; overflow-anchor:none;
   width:min(33rem,calc(100% - 1rem)); max-height:90dvh; padding:.85rem 1rem;
   border:1px solid light-dark(#8595a7,#566474); border-radius:.7rem; color:inherit;
   background:light-dark(#f9fbfc,#1a2027);
