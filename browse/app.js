@@ -1052,9 +1052,6 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       'No catalogue part records for this model and subgroup.'));
     return;
   }
-  const note = node('p', 'Verify fitment before ordering.');
-  note.className = 'pnc-compact-note';
-  section.append(note);
   const byPartNumber = new Map();
   for (const row of rows) {
     if (!byPartNumber.has(row.part_number)) byPartNumber.set(row.part_number, []);
@@ -1078,15 +1075,17 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
 async function showParts(pnc) {
   if (!activeDiagram || !pnc) return;
   const run = ++partsRun;
+  const generic = browseOwner === 'generic';
+  const dialog = $('parts-dialog');
   $('callout').value = pnc;
   for (const marker of $('overlays').children) marker.setAttribute('aria-pressed', String(marker.dataset.pnc === pnc));
-  if (!$('parts-dialog').open) {
+  if (!dialog.open) {
     partsPosition = { position:pagePosition(), diagramRun };
-    $('parts-dialog').showModal();
+    dialog.classList.toggle('generic-pnc-popup', generic);
+    dialog.showModal();
   }
   $('parts').replaceChildren(node('p', 'Looking up PNC ' + pnc + '…'));
   try {
-    const generic = browseOwner === 'generic';
     const result = await get(generic ? '/api/generic/parts' : '/api/parts', { ...routeParams(), pnc });
     if (run === partsRun) {
       if (generic) renderGenericParts(result);
