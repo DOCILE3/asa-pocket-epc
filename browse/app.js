@@ -1405,6 +1405,8 @@ function renderPartSearch(result, run) {
   $('find-part-status').textContent = 'Catalogue evidence found for ' + result.partNumber + (models.size ? ' · ' + models.size + (truncated ? '+' : '') + ' models shown' : '') + '.';
   const representative = result.partApplications[0] ?? {};
   const partName = representative.pnc_description || result.partDetails?.part_spec?.text || 'Name unavailable';
+  const quantities = new Set(result.partApplications.map(row => row.quantity));
+  const pncs = new Set(result.partApplications.map(row => row.pnc).filter(Boolean));
   const summary = node('article', '');
   summary.className = 'part-summary';
   const thumbnail = node('img', '');
@@ -1416,10 +1418,12 @@ function renderPartSearch(result, run) {
   const identity = node('div', '');
   identity.className = 'part-summary-identity';
   identity.append(node('p', 'Part number: ' + result.partNumber));
-  identity.append(node('p', 'PNC: ' + (representative.pnc ?? '—')));
+  const pncLabel = pncs.size > 1 ? 'PNCs: ' : 'PNC: ';
+  const pncValues = [...pncs];
+  identity.append(node('p', pncLabel + (pncValues.length ? pncValues.join(', ') + (truncated ? '…' : '') : '—')));
   identity.append(node('p', 'Part name: ' + partName));
-  const quantities = new Set(result.partApplications.map(row => row.quantity));
-  const pncs = new Set(result.partApplications.map(row => row.pnc).filter(Boolean));
+  const partSpec = result.partDetails?.part_spec?.text?.trim();
+  if (partSpec && partSpec !== partName) identity.append(node('p', 'Part spec: ' + partSpec));
   const add = addPartButton({number:result.partNumber, name:partName,
     pnc:!truncated && pncs.size === 1 ? representative.pnc : undefined,
     context:!truncated && models.size === 1 ? representative.model_context : '',
@@ -1439,7 +1443,7 @@ function renderPartSearch(result, run) {
   applicable.append(detailSection);
   section.append(applicable);
   const descriptions = result.partDetails ?? {};
-  for (const [key, label] of [['part_spec', 'Part specification'], ['remarks', 'Remarks'], ['color', 'Colour']]) {
+  for (const [key, label] of [['remarks', 'Remarks'], ['color', 'Colour']]) {
     const value = descriptions[key]?.text;
     if (!value) continue;
     detailSection.append(node('p', label + ': ' + value));
@@ -1455,27 +1459,61 @@ function renderPartSearch(result, run) {
     detailSection.append(list);
   }
   if (result.partApplications.length) {
-    detailSection.append(node('h2', 'Catalogue entries using part number ' + result.partNumber));
-    const wrap = node('div', '');
-    wrap.className = 'table-wrap';
-    const table = document.createElement('table');
-    const labels = ['Model', 'PNC', 'Group', 'Subgroup', 'Start · end', 'Qty', 'Option'];
-    const header = table.createTHead().insertRow();
-    for (const label of labels) header.append(node('th', label));
-    const body = table.createTBody();
+    const byModel = new Map();
     for (const row of result.partApplications) {
-      const tr = body.insertRow();
-      const values = [
-        row.model_context ?? '—',
-        [row.pnc ?? '—', row.pnc_description].filter(Boolean).join(' · '),
-        row.main_group ?? '—', row.sub_group ?? '—',
-        [row.start_date ?? '—', row.end_date ?? '—'].join(' · '),
-        row.quantity ?? '—', row.opc ?? '—',
-      ];
-      for (const value of values) tr.insertCell().textContent = String(value);
+      const model = row.model_context || 'Model not recorded';
+      if (!byModel.has(model)) byModel.set(model, []);
+      byModel.get(model).push(row);
     }
-    wrap.append(table);
-    detailSection.append(wrap);
+    for (const [model, rows] of byModel) {
+      const first = rows[0];
+      const vehicle = vehicleEntries.find(entry => entry.model === model && entry.catalogue === first.catalogue);
+      const modelName = vehicle?.subVehicle || vehicle?.vehicle;
+      const modelLabel = [model, modelName && modelName !== model ? modelName : ''].filter(Boolean).join(' · ');
+      const modelDetails = node('details', '');
+      modelDetails.className = 'part-model-details';
+      const modelSummary = node('summary', modelLabel);
+      modelSummary.append(node('span', rows.length + (rows.length === 1 ? ' entry' : ' entries')));
+      modelDetails.append(modelSummary);
+      const entries = node('div', '');
+      entries.className = 'part-entry-list';
+      const heading = node('div', '');
+      heading.className = 'part-entry-heading';
+      for (const label of ['Classification', 'Production date', 'Option / Qty']) heading.append(node('span', label));
+      entries.append(heading);
+      for (const row of rows) {
+        const entry = node('div', '');
+        entry.className = 'part-entry-row';
+        const classifications = node('div', '');
+        classifications.className = 'part-classifications';
+        const values = Array.isArray(row.classifications) ? row.classifications : [];
+        if (!values.length) classifications.append(node('span', 'Any'));
+        for (const item of values) {
+          if (!item?.code) continue;
+          const classification = node('details', '');
+          classification.className = 'part-classification';
+          classification.append(node('summary', item.code));
+          if (item.name) {
+            const name = node('span', '');
+            name.className = 'part-classification-name';
+            name.append(node('strong', item.code), document.createTextNode(item.name));
+            classification.append(name);
+          }
+          classifications.append(classification);
+        }
+        const date = node('span', row.start_date || row.end_date
+          ? [row.start_date, row.end_date].filter(Boolean).join('–')
+          : 'Dates not listed');
+        date.className = 'part-entry-date';
+        const option = node('span', row.opc || '');
+        option.className = 'part-entry-option';
+        if (row.quantity) option.append(node('small', 'Qty ' + row.quantity));
+        entry.append(classifications, date, option);
+        entries.append(entry);
+      }
+      modelDetails.append(entries);
+      detailSection.append(modelDetails);
+    }
     if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
   }
   detailSection.append(node('p', 'These are catalogue records from the chassis data pack. They are not chassis-specific fitment confirmation; stored replacement references do not prove interchangeability.'));

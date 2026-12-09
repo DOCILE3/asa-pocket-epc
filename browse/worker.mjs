@@ -101,21 +101,43 @@ async function dispatch(request){
         const partNumber=String(request.params?.partNumber??'').trim().toUpperCase();
         if(!/^[A-Z0-9]{1,17}$/.test(partNumber))throw Error('Enter an exact alphanumeric part number.');
         const applicationSql=`SELECT cr.model_context,cr.catalogue,cr.pnc,d.text AS pnc_description,
-          cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc,COUNT(*) AS source_rows
+          cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc,
+          cr.classifications_json,COUNT(*) AS source_rows
           FROM catalogue_record cr LEFT JOIN pnc pn ON pn.code=cr.pnc
           LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
           WHERE cr.part_number=?
           GROUP BY cr.model_context,cr.catalogue,cr.pnc,d.text,cr.main_group,cr.sub_group,
-            cr.start_date,cr.end_date,cr.quantity,cr.opc
+            cr.start_date,cr.end_date,cr.quantity,cr.opc,cr.classifications_json
           ORDER BY cr.model_context,cr.catalogue,cr.pnc,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc LIMIT 501`;
         const partRows=mainDb.exec({sql:applicationSql,bind:[partNumber],rowMode:'object',returnValue:'resultRows'});
+        const models=[...new Set(partRows.map(row=>row.model_context).filter(Boolean))];
+        const labelsByScope=new Map();
+        if(models.length){
+          const labels=mainDb.exec({sql:`SELECT DISTINCT v.model,v.catalogue,json_extract(item.value,'$.code') AS code,d.text
+            FROM vinfo v JOIN json_each(v.record_json,'$.physical.classifications') item
+            LEFT JOIN description d ON d.language='GB' AND d.id=json_extract(item.value,'$.description_id')
+            WHERE v.model IN (SELECT value FROM json_each(?)) ORDER BY v.model,v.catalogue,code,d.text`,
+            bind:[JSON.stringify(models)],rowMode:'object',returnValue:'resultRows'});
+          for(const label of labels){
+            const key=label.model+'\u0000'+label.catalogue;
+            if(!labelsByScope.has(key))labelsByScope.set(key,new Map());
+            labelsByScope.get(key).set(label.code,label.text?.trim()??'');
+          }
+        }
+        const applications=partRows.map(row=>{
+          const key=row.model_context+'\u0000'+row.catalogue;
+          let codes=[];
+          try { codes=JSON.parse(row.classifications_json??'[]')??[]; } catch {}
+          const names=labelsByScope.get(key)??new Map();
+          return {...row,classifications:codes.map(code=>({code,name:names.get(code)??''}))};
+        });
         const evidence=lookupReplacement('stored-catalogue',partNumber);
         const primary=evidence.records[partNumber];
         const rep=primary?.rep?.physical;
         return {
           partNumber,
           found:partRows.length>0||evidence.status!=='not_found',
-          partApplications:partRows.slice(0,500),
+          partApplications:applications.slice(0,500),
           partApplicationsTruncated:partRows.length>500,
           partDetails:primary?.pbook?.descriptions??null,
           replacement:evidence.pbook_immediate,
