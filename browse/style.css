@@ -104,6 +104,22 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bf
 #parts td details { margin-top:.35rem; }
 .pnc-applications { list-style:none; margin:.45rem 0 0; padding:0; overflow-wrap:anywhere; }
 .pnc-applications li + li { border-top:1px solid light-dark(#b0bfcc,#46515f); margin-top:.45rem; padding-top:.45rem; }
+.pnc-compact-note { color:light-dark(#435161,#bac4cf); font-size:.9rem; margin:.5rem 0; }
+.pnc-compact { font-size:.9rem; }
+.pnc-compact th,.pnc-compact td { padding:.2rem .25rem; vertical-align:middle; overflow-wrap:anywhere; }
+.pnc-compact :is(th,td):nth-child(2) { text-align:center; }
+.pnc-compact :is(th,td):nth-child(4) { width:1%; text-align:right; padding-right:0; }
+.pnc-compact button { min-height:44px; padding-inline:.35rem; }
+.pnc-compact .add-to-parts-list { margin:0; min-width:44px; }
+.pnc-compact .pnc-detail-toggle {
+  display:flex; align-items:center; gap:.25rem; padding:.15rem 0; border:0; background:transparent; text-align:left;
+}
+.pnc-compact .pnc-part-number,.pnc-compact .pnc-new-part span { white-space:normal; overflow-wrap:anywhere; }
+.pnc-compact .pnc-compact-details td { padding:.5rem; background:light-dark(#eef3f7,#14191f); }
+.pnc-compact-details .add-to-parts-list { margin-top:.25rem; }
+.pnc-compact .parts-list-feedback:not(.parts-list-error):not(:empty) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
 footer { position:fixed; z-index:2; inset:auto 0 0; display:flex; justify-content:space-between; align-items:end; gap:1rem; padding:.65rem max(1.25rem,calc((100vw - 1180px)/2)) calc(.65rem + env(safe-area-inset-bottom)); background:light-dark(#f9fbfc,#1a2027); border-top:1px solid light-dark(#b7c3ce,#363e49); font-size:.82rem; }
 @media(min-width:800px){ .browse-tiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
 @media(max-width:680px){ header{padding:1rem;} .search-tab{padding-inline:.35rem;font-size:.8rem;} }

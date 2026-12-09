@@ -916,15 +916,22 @@ function renderParts(result) {
   });
 }
 
-function appendPartTable(section, parts, identity) {
+function appendPartTable(section, parts, identity, {compact = false} = {}) {
   const wrap = node('div', '');
   wrap.className = 'table-wrap';
   const table = node('table', '');
+  if (compact) table.className = 'pnc-compact';
   const header = table.createTHead().insertRow();
   for (const label of ['Part Number', 'Qty', 'Part Spec']) {
     const th = node('th', label);
     th.scope = 'col';
     header.append(th);
+  }
+  if (compact) {
+    const actions = node('th', '');
+    actions.scope = 'col';
+    actions.setAttribute('aria-label', 'Parts List actions');
+    header.append(actions);
   }
   const body = table.createTBody();
   for (const part of parts) {
@@ -947,13 +954,11 @@ function appendPartTable(section, parts, identity) {
       .filter(Boolean).join(' · ');
     specCell.textContent = spec || '—';
     const item = {...identity, number:part.display_part_number, spec, catalogueQty:part.quantity};
-    if (part.quantity !== 'Varies') {
-      const add = addPartButton(item);
-      if (add) specCell.append(add);
-    }
+    const varies = part.quantity === 'Varies';
+    const actionCell = compact ? row.insertCell() : specCell;
+    const add = varies ? null : addPartButton(item, compact ? 'Add' : undefined);
+    if (add) actionCell.append(add);
     if (part.applications?.length) {
-      const more = node('details', '');
-      more.append(node('summary', part.quantity === 'Varies' ? 'Choose catalogue row' : 'Catalogue details'));
       const entries = node('ul', '');
       entries.className = 'pnc-applications';
       for (const application of part.applications) {
@@ -962,19 +967,55 @@ function appendPartTable(section, parts, identity) {
         for (const label of classifications) entry.append(node('div', label));
         entry.append(node('div', 'Option: ' + (application.opc || '—')),
           node('div', [application.start_date ?? '—', application.end_date ?? '—'].join(' - ')));
-        if (part.quantity === 'Varies') {
+        if (varies) {
           entry.append(node('div', 'Catalogue qty: ' + (application.quantity ?? '—')));
           const add = addPartButton({...item, number:application.display_part_number,
             catalogueQty:application.quantity,
             context:[identity.context, ...classifications, application.opc && 'Option ' + application.opc,
               [application.start_date,application.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
-          }, 'Add This Row');
+          }, compact ? 'Add' : 'Add This Row');
           if (add) entry.append(add);
         }
         entries.append(entry);
       }
-      more.append(entries);
-      specCell.append(more);
+      if (compact) {
+        const detailRow = body.insertRow();
+        detailRow.className = 'pnc-compact-details';
+        detailRow.id = 'pnc-details-' + row.rowIndex;
+        detailRow.hidden = true;
+        const detailCell = detailRow.insertCell();
+        detailCell.colSpan = 4;
+        const label = varies ? 'Choose catalogue row' : 'Catalogue details';
+        detailCell.append(node('strong', label), entries);
+        const toggle = node('button', '');
+        toggle.type = 'button';
+        toggle.className = 'pnc-detail-toggle';
+        toggle.setAttribute('aria-label', label + ' for ' + number.textContent);
+        const arrow = node('span', '▸');
+        arrow.setAttribute('aria-hidden', 'true');
+        number.replaceWith(toggle);
+        toggle.append(arrow, number);
+        const triggers = [toggle];
+        if (varies && entries.querySelector('.add-to-parts-list')) {
+          const choose = node('button', 'Choose');
+          choose.type = 'button';
+          actionCell.append(choose);
+          triggers.push(choose);
+        }
+        for (const trigger of triggers) {
+          trigger.setAttribute('aria-controls', detailRow.id);
+          trigger.setAttribute('aria-expanded', 'false');
+          trigger.addEventListener('click', () => {
+            detailRow.hidden = !detailRow.hidden;
+            arrow.textContent = detailRow.hidden ? '▸' : '▾';
+            for (const control of triggers) control.setAttribute('aria-expanded', String(!detailRow.hidden));
+          });
+        }
+      } else {
+        const more = node('details', '');
+        more.append(node('summary', varies ? 'Choose catalogue row' : 'Catalogue details'), entries);
+        specCell.append(more);
+      }
     }
   }
   wrap.append(table);
@@ -989,7 +1030,9 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       'No catalogue part records for this model and subgroup.'));
     return;
   }
-  section.append(node('p', 'Model-level catalogue records. Verify fitment before ordering.'));
+  const note = node('p', 'Verify fitment before ordering.');
+  note.className = 'pnc-compact-note';
+  section.append(note);
   const byPartNumber = new Map();
   for (const row of rows) {
     if (!byPartNumber.has(row.part_number)) byPartNumber.set(row.part_number, []);
@@ -1007,7 +1050,7 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       applications,
     });
   }
-  appendPartTable(section, parts, {name:partName, pnc, context:[model,classification,year].filter(Boolean).join(' · ')});
+  appendPartTable(section, parts, {name:partName, pnc, context:[model,classification,year].filter(Boolean).join(' · ')}, {compact:true});
 }
 
 async function showParts(pnc) {
