@@ -56,6 +56,7 @@ button[aria-pressed="true"] { border-color:#ff7779; }
 }
 .workspace { min-width:0; margin-top:1rem; }
 .part-summary { display:grid; grid-template-columns:minmax(8rem,14rem) minmax(0,1fr); gap:1rem; align-items:center; margin:1rem 0; padding:1rem; border:1px solid light-dark(#b0bfcc,#46515f); border-radius:.7rem; background:light-dark(#e7edf3,#232e38); }
+.part-summary:has(.part-summary-preview[hidden]) { grid-template-columns:minmax(0,1fr); }
 .part-summary-preview { display:grid; place-items:center; min-height:5rem; aspect-ratio:294/162; overflow:hidden; background:light-dark(#eef3f7,#14191f); }
 .part-summary-thumbnail { display:block; width:100%; height:100%; object-fit:contain; }
 .part-summary-identity p { margin:.35rem 0; overflow-wrap:anywhere; }

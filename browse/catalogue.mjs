@@ -380,10 +380,24 @@ export function createCatalogue(imageDb, history, mainDb) {
     return png;
   }
 
-  function subgroupThumbnail(group, subgroup) {
-    if (!/^[A-Z0-9]{1,12}$/.test(group ?? '') || !/^[A-Z0-9]{1,12}$/.test(subgroup ?? ''))
-      throw inputError('Invalid subgroup code.');
-    return thumbnailQuery.get(group, subgroup)?.illustration_id ?? null;
+  function partThumbnail(partNumber) {
+    if (!/^[A-Z0-9]{1,17}$/.test(partNumber ?? '')) throw inputError('Enter an exact alphanumeric part number.');
+    // Continuation records inherit the group and subgroup from their own PNC header.
+    const locations = mainRows(`SELECT DISTINCT COALESCE(cr.main_group, header.main_group) AS main_group,
+      COALESCE(cr.sub_group, header.sub_group) AS sub_group
+      FROM catalogue_record cr
+      LEFT JOIN catalogue_record header ON header.catalogue=cr.catalogue AND header.offset=cr.header_offset
+        AND header.model_context=cr.model_context AND header.pnc=cr.pnc
+      WHERE cr.part_number=? AND COALESCE(cr.main_group, header.main_group) IS NOT NULL
+        AND COALESCE(cr.sub_group, header.sub_group) IS NOT NULL
+      ORDER BY main_group, sub_group`, partNumber);
+    for (const {main_group, sub_group} of locations) {
+      const group = String(main_group).padStart(2,'0');
+      const subgroup = String(sub_group).padStart(3,'0');
+      const asset = thumbnailQuery.get(group, subgroup);
+      if (asset && genericAsset.get(asset.illustration_id)) return {id:asset.illustration_id, group, subgroup};
+    }
+    return null;
   }
 
   async function resolveParts(query) {
@@ -397,5 +411,5 @@ export function createCatalogue(imageDb, history, mainDb) {
   }
 
 
-  return {browse,diagram,image,subgroupThumbnail,resolveParts,genericModels,genericScope,genericClassifications,genericBrowse,genericParts};
+  return {browse,diagram,image,partThumbnail,resolveParts,genericModels,genericScope,genericClassifications,genericBrowse,genericParts};
 }
