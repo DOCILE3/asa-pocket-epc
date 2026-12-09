@@ -7,6 +7,28 @@ const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
 const addPartButton = initPartsList();
 
+for (const dialog of document.querySelectorAll('dialog')) {
+  if (!dialog.hasAttribute('closedby')) dialog.setAttribute('closedby', 'any');
+  if (dialog.getAttribute('closedby') !== 'any') continue;
+  // Older browsers retarget backdrop clicks to the dialog without dismissing it.
+  if ('closedBy' in dialog) continue;
+  let startedOutside = false;
+  const isBackdrop = event => {
+    if (event.target !== dialog) return false;
+    const {left, right, top, bottom} = dialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+  };
+  dialog.addEventListener('pointerdown', event => {
+    startedOutside = event.isPrimary && event.button === 0 && isBackdrop(event);
+  });
+  dialog.addEventListener('pointercancel', () => { startedOutside = false; });
+  dialog.addEventListener('close', () => { startedOutside = false; });
+  dialog.addEventListener('click', event => {
+    if (startedOutside && dialog.open && isBackdrop(event)) dialog.close();
+    startedOutside = false;
+  });
+}
+
 let data, vehicleIndex = 0, routeIndex, activeDiagram;
 let searchRun = 0, diagramRun = 0, partsRun = 0;
 let savedCatalogueScroll;
