@@ -1522,7 +1522,6 @@ function renderPartSearch(result, run) {
     }
     if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
   }
-  detailSection.append(node('p', 'These are catalogue records from the chassis data pack. They are not chassis-specific fitment confirmation; stored replacement references do not prove interchangeability.'));
   if (!result.partApplications.length) return;
   const isCurrent = () => run === partSearchRun && thumbnail.isConnected;
   get('/api/part-thumbnail', {partNumber:result.partNumber}).then(async asset => {
