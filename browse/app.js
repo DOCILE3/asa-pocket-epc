@@ -1402,7 +1402,7 @@ function renderPartSearch(result, run) {
   }
   const models = new Set(result.partApplications.map(row => row.model_context).filter(Boolean));
   const truncated = result.partApplicationsTruncated;
-  $('find-part-status').textContent = 'Catalogue evidence found for ' + result.partNumber + (models.size ? ' · ' + models.size + (truncated ? '+' : '') + ' models shown' : '') + '.';
+  $('find-part-status').textContent = '';
   const representative = result.partApplications[0] ?? {};
   const partName = representative.pnc_description || result.partDetails?.part_spec?.text || 'Name unavailable';
   const quantities = new Set(result.partApplications.map(row => row.quantity));
