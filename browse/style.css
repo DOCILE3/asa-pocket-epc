@@ -198,15 +198,15 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 [data-appearance-mode][aria-pressed="true"] { border-color:#ed0012; font-weight:700; }
 #vehicle-backup-status:empty { display:none; }
 
-#open-parts-list {
+.parts-cart-pill {
   display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
   min-height:2.75rem; min-width:2.75rem; padding:.45rem .7rem;
   border-color:transparent; border-radius:999px; white-space:nowrap;
   color:light-dark(#a81c2c,#ff858a); background:light-dark(#f9e0e3,#42242c);
   font-weight:700; font-variant-numeric:tabular-nums;
 }
-#open-parts-list svg { flex:none; }
-@media (hover:hover) { #open-parts-list:hover { border-color:currentColor; } }
+.parts-cart-pill svg { flex:none; }
+@media (hover:hover) { .parts-cart-pill:hover { border-color:currentColor; } }
 @media(max-width:440px) {
   header { flex-wrap:wrap; gap:.4rem .6rem; padding:.65rem 1rem; }
   .header-actions { margin-left:auto; }
