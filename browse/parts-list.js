@@ -289,14 +289,14 @@ export function initPartsList() {
       button.title = 'Add to Parts List';
       const svgNamespace = 'http://www.w3.org/2000/svg';
       const icon = document.createElementNS(svgNamespace, 'svg');
-      icon.setAttribute('width', '18');
-      icon.setAttribute('height', '18');
+      icon.setAttribute('width', '22');
+      icon.setAttribute('height', '22');
       icon.setAttribute('viewBox', '0 0 24 24');
       icon.setAttribute('aria-hidden', 'true');
       const use = document.createElementNS(svgNamespace, 'use');
       use.setAttribute('href', '#parts-cart-icon');
       const plus = document.createElementNS(svgNamespace, 'path');
-      plus.setAttribute('d', 'M10.75 11.6h5m-2.5-2.5v5');
+      plus.setAttribute('d', 'M10.25 11.6h6m-3-2.5v5');
       plus.setAttribute('fill', 'none');
       plus.setAttribute('stroke', 'currentColor');
       plus.setAttribute('stroke-width', '1.8');
