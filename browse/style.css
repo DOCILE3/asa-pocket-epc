@@ -140,10 +140,10 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bf
 .pnc-compact-details .part-applicable-details { margin:.65rem 0 0; }
 .pnc-compact-details .part-applicable-details > summary { padding:.65rem; }
 .pnc-compact-details .part-detail-content { padding:0 .65rem .65rem; }
-.pnc-compact-details :is(.part-entry-heading,.part-entry-row) {
+:is(.pnc-compact-details,.parts-list-details) :is(.part-entry-heading,.part-entry-row) {
   grid-template-columns:minmax(0,1.35fr) minmax(0,1.15fr) minmax(0,.65fr);
 }
-.pnc-compact-details :is(.part-entry-date,.part-entry-option) { white-space:normal; }
+:is(.pnc-compact-details,.parts-list-details) :is(.part-entry-date,.part-entry-option) { white-space:normal; }
 .pnc-compact .parts-list-feedback:not(.parts-list-error):not(:empty) {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
 }

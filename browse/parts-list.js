@@ -1,3 +1,5 @@
+import {createApplicableModels} from './applicable-models.js';
+
 const storageKey = 'asa-pocket-parts-list-v1';
 const byId = id => document.getElementById(id);
 const element = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
@@ -150,10 +152,8 @@ export function initPartsList() {
     Object.assign(notes, {rows:2, maxLength:300, placeholder:'Optional', value:line.note});
     notes.addEventListener('change', () => updateLine(line.id, {note:notes.value.trim()}));
     notesLabel.append(notes);
-    details.append(element('p', line.name));
-    const metadata = [contextText(line), line.catalogueQty != null && 'Catalogue qty ' + line.catalogueQty, line.spec]
-      .filter(Boolean);
-    for (const item of metadata) details.append(element('p', item));
+    if (line.spec) details.append(element('p', line.spec));
+    details.append(createApplicableModels({partNumber:line.number}));
     const remove = element('button', 'Remove');
     remove.type = 'button';
     const swipeRemove = element('button', 'Remove');
