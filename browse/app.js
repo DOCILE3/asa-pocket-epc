@@ -3,6 +3,7 @@ import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-
 import {setAppearance} from '../appearance.js';
 import {initDataPackSettings} from './settings-data-packs.js';
 import {initPartsList} from './parts-list.js';
+import {createApplicableModels} from './applicable-models.js';
 const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
 const addPartButton = initPartsList();
@@ -943,7 +944,7 @@ function renderParts(result) {
     }],
   }));
   appendPartTable(section, parts, {
-    name:result.partName, pnc:result.pnc, context:[result.model,data?.chassis].filter(Boolean).join(' · '),
+    name:result.partName, pnc:result.pnc, model:result.model, context:[result.model,data?.chassis].filter(Boolean).join(' · '),
   });
 }
 
@@ -987,10 +988,12 @@ function appendPartTable(section, parts, identity) {
     const actionCell = row.insertCell();
     const add = varies ? null : addPartButton(item, 'Add');
     if (add) actionCell.append(add);
-    if (part.applications?.length) {
+    const partNumber = String(part.display_part_number ?? '').trim();
+    const hasPartNumber = /^[A-Z0-9]{1,17}$/i.test(partNumber);
+    if (part.applications?.length || hasPartNumber) {
       const entries = node('ul', '');
       entries.className = 'pnc-applications';
-      for (const application of part.applications) {
+      for (const application of part.applications ?? []) {
         const entry = node('li', '');
         const classifications = application.classifications?.length ? application.classifications : ['Classification: —'];
         for (const label of classifications) entry.append(node('div', label));
@@ -1013,8 +1016,9 @@ function appendPartTable(section, parts, identity) {
       detailRow.hidden = true;
       const detailCell = detailRow.insertCell();
       detailCell.colSpan = 4;
-      const label = varies ? 'Choose catalogue row' : 'Catalogue details';
-      detailCell.append(node('strong', label), entries);
+      const label = varies ? 'Choose catalogue row' : entries.childElementCount ? 'Catalogue details' : 'Applicable Models';
+      if (entries.childElementCount) detailCell.append(node('strong', label), entries);
+      if (hasPartNumber) detailCell.append(createApplicableModels({partNumber, currentModel:identity.model}));
       const toggle = node('button', '');
       toggle.type = 'button';
       toggle.className = 'pnc-detail-toggle';
@@ -1070,7 +1074,7 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       applications,
     });
   }
-  appendPartTable(section, parts, {name:partName, pnc, context:[model,classification,year].filter(Boolean).join(' · ')});
+  appendPartTable(section, parts, {name:partName, pnc, model, context:[model,classification,year].filter(Boolean).join(' · ')});
 }
 
 async function showParts(pnc) {
@@ -1433,95 +1437,24 @@ function renderPartSearch(result, run) {
   if (add) identity.append(add);
   summary.append(preview, identity);
   section.append(summary);
-  const applicable = node('details', '');
-  applicable.className = 'part-applicable-details';
-  const applicableLabel = node('summary', 'Applicable Models');
-  if (models.size) applicableLabel.append(node('span', models.size + (truncated ? '+' : '') + ' models'));
-  applicable.append(applicableLabel);
-  const detailSection = node('div', '');
-  detailSection.className = 'part-detail-content';
-  applicable.append(detailSection);
-  section.append(applicable);
+  const extraContent = node('div', '');
   const descriptions = result.partDetails ?? {};
   for (const [key, label] of [['remarks', 'Remarks'], ['color', 'Colour']]) {
     const value = descriptions[key]?.text;
     if (!value) continue;
-    detailSection.append(node('p', label + ': ' + value));
+    extraContent.append(node('p', label + ': ' + value));
   }
-  if (result.replacement) detailSection.append(node('p', 'Stored replacement reference: ' + result.replacement));
+  if (result.replacement) extraContent.append(node('p', 'Stored replacement reference: ' + result.replacement));
   if (result.replacementTrace?.path?.length > 1) {
-    detailSection.append(node('p', 'Recorded replacement path: ' + result.replacementTrace.path.join(' → ') + ' (' + result.replacementTrace.status.replaceAll('_', ' ') + ')'));
+    extraContent.append(node('p', 'Recorded replacement path: ' + result.replacementTrace.path.join(' → ') + ' (' + result.replacementTrace.status.replaceAll('_', ' ') + ')'));
   }
   if (result.relatedParts.length) {
-    detailSection.append(node('h2', 'Related part records'));
+    extraContent.append(node('h2', 'Related part records'));
     const list = document.createElement('ul');
     for (const item of result.relatedParts) list.append(node('li', (item.part_number ?? 'Unknown number') + ' · ' + item.relation));
-    detailSection.append(list);
+    extraContent.append(list);
   }
-  if (result.partApplications.length) {
-    const byModel = new Map();
-    for (const row of result.partApplications) {
-      const model = row.model_context || 'Model not recorded';
-      if (!byModel.has(model)) byModel.set(model, []);
-      byModel.get(model).push(row);
-    }
-    for (const [model, rows] of byModel) {
-      const first = rows[0];
-      const vehicle = vehicleEntries.find(entry => entry.model === model && entry.catalogue === first.catalogue);
-      const modelName = vehicle?.subVehicle || vehicle?.vehicle;
-      const modelLabel = [model, modelName && modelName !== model ? modelName : ''].filter(Boolean).join(' · ');
-      const modelDetails = node('details', '');
-      modelDetails.className = 'part-model-details';
-      const modelSummary = node('summary', modelLabel);
-      modelSummary.append(node('span', rows.length + (rows.length === 1 ? ' entry' : ' entries')));
-      modelDetails.append(modelSummary);
-      const entries = node('div', '');
-      entries.className = 'part-entry-list';
-      const heading = node('div', '');
-      heading.className = 'part-entry-heading';
-      for (const label of ['Classification', 'Production date', 'Option / Qty']) heading.append(node('span', label));
-      entries.append(heading);
-      for (const row of rows) {
-        const entry = node('div', '');
-        entry.className = 'part-entry-row';
-        const classifications = node('div', '');
-        classifications.className = 'part-classifications';
-        const values = Array.isArray(row.classifications) ? row.classifications : [];
-        if (!values.length) classifications.append(node('span', 'Any'));
-        for (const item of values) {
-          if (!item?.code) continue;
-          const classification = node('details', '');
-          classification.className = 'part-classification';
-          classification.append(node('summary', item.code));
-          classification.addEventListener('toggle', () => {
-            if (!classification.open) return;
-            for (const popup of detailSection.querySelectorAll('.part-classification[open]')) {
-              if (popup !== classification) popup.open = false;
-            }
-          });
-          if (item.name) {
-            const name = node('span', '');
-            name.className = 'part-classification-name';
-            name.append(node('strong', item.code), document.createTextNode(item.name));
-            classification.append(name);
-          }
-          classifications.append(classification);
-        }
-        const date = node('span', row.start_date || row.end_date
-          ? [row.start_date, row.end_date].filter(Boolean).join('–')
-          : 'Dates not listed');
-        date.className = 'part-entry-date';
-        const option = node('span', row.opc || '');
-        option.className = 'part-entry-option';
-        if (row.quantity) option.append(node('small', 'Qty ' + row.quantity));
-        entry.append(classifications, date, option);
-        entries.append(entry);
-      }
-      modelDetails.append(entries);
-      detailSection.append(modelDetails);
-    }
-    if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
-  }
+  section.append(createApplicableModels({result, extraContent}));
   if (!result.partApplications.length) return;
   const isCurrent = () => run === partSearchRun && thumbnail.isConnected;
   get('/api/part-thumbnail', {partNumber:result.partNumber}).then(async asset => {
