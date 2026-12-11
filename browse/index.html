@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.2.8</title>
+<title>ASA Pocket EPC · v3.2.9</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon.svg">
@@ -12,10 +12,19 @@
 </head>
 <body>
 <header>
-  <div class="brand"><span>ASA</span> Pocket EPC</div>
+  <div class="brand"><span class="brand-mark">ASA</span> Pocket EPC
+    <small class="app-version">v3.2.9</small>
+  </div>
   <div class="header-actions">
-    <button id="open-parts-list" type="button" data-open-parts-list>Parts List <span data-parts-count>0</span></button>
-    <span class="app-version">v3.2.8</span>
+    <button id="open-parts-list" type="button" data-open-parts-list aria-labelledby="header-parts-label header-parts-count" title="Parts List">
+      <span id="header-parts-label" hidden>Parts List</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 3h2l2.4 12.4a1 1 0 0 0 1 .8h11.8a1 1 0 0 0 1-.8L22 7H5"/>
+        <circle cx="9" cy="21" r="1"/>
+        <circle cx="19" cy="21" r="1"/>
+      </svg>
+      <span id="header-parts-count" data-parts-count>0</span>
+    </button>
     <button id="open-settings" type="button" aria-label="Settings" aria-controls="settings-page" aria-expanded="false" title="Settings">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9M8 2v6m8 1v6m-6 1v6"/>

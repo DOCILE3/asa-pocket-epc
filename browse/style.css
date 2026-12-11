@@ -4,9 +4,9 @@
 body { margin:0; padding-bottom:calc(4.5rem + env(safe-area-inset-bottom)); }
 header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem max(1.25rem,calc((100vw - 1180px)/2)); border-bottom:1px solid light-dark(#b7c3ce,#363e49); background:light-dark(#f9fbfc,#1a2027); }
 .brand { font-weight:750; white-space:nowrap; }
-.brand span { color:light-dark(#ae1825,#ff6668); }
-.header-actions { display:flex; align-items:center; gap:.65rem; }
-.app-version { white-space:nowrap; font-weight:700; }
+.brand-mark { color:light-dark(#ae1825,#ff6668); }
+.header-actions { display:flex; align-items:center; gap:.4rem; }
+.app-version { display:block; color:light-dark(#435161,#bac4cf); font-size:.75rem; font-weight:500; }
 footer, .search-summary, #status, #diagram-status { color:light-dark(#435161,#bac4cf); }
 .search-summary { margin-block:1rem; overflow-wrap:anywhere; }
 .search-summary:empty { display:none; }
@@ -198,11 +198,18 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 [data-appearance-mode][aria-pressed="true"] { border-color:#ed0012; font-weight:700; }
 #vehicle-backup-status:empty { display:none; }
 
-#open-parts-list { white-space:nowrap; min-height:2.75rem; font-weight:700; }
+#open-parts-list {
+  display:inline-flex; align-items:center; justify-content:center; gap:.4rem;
+  min-height:2.75rem; min-width:2.75rem; padding:.45rem .7rem;
+  border-color:transparent; border-radius:999px; white-space:nowrap;
+  color:light-dark(#a81c2c,#ff858a); background:light-dark(#f9e0e3,#42242c);
+  font-weight:700; font-variant-numeric:tabular-nums;
+}
+#open-parts-list svg { flex:none; }
+@media (hover:hover) { #open-parts-list:hover { border-color:currentColor; } }
 @media(max-width:440px) {
-  header { flex-wrap:wrap; gap:.4rem .6rem; }
-  .header-actions { flex-wrap:wrap; margin-left:auto; gap:.4rem; }
-  #open-parts-list { padding-inline:.5rem; }
+  header { flex-wrap:wrap; gap:.4rem .6rem; padding:.65rem 1rem; }
+  .header-actions { margin-left:auto; }
 }
 .parts-dialog-actions { justify-content:space-between; margin-bottom:1rem; }
 #parts-dialog .parts-dialog-actions form { margin:0; }
