@@ -184,6 +184,7 @@ export function initPartsList() {
     toggle.addEventListener('click', () => {
       const open = details.hidden;
       details.hidden = !open;
+      row.toggleAttribute('data-expanded', open);
       toggle.setAttribute('aria-expanded', String(open));
       arrow.textContent = open ? '⌃' : '⌄';
     });

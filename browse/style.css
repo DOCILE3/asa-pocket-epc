@@ -222,6 +222,10 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .parts-list-columns { color:light-dark(#435161,#bac4cf); font-size:.88rem; padding-bottom:.3rem; }
 .parts-list-columns span:last-child { text-align:center; }
 .parts-list-entry,#order-sheet-rows article { border-top:1px solid light-dark(#b0bfcc,#46515f); padding-block:.3rem; }
+.parts-list-entry[data-expanded] .parts-list-line {
+  background:light-dark(#e7edf3,#252d36);
+  box-shadow:inset 2px 0 light-dark(#b4222d,#ff858a);
+}
 .parts-list-swipe { position:relative; overflow:hidden; }
 .parts-list-swipe :focus-visible { outline-offset:-2px; }
 .parts-list-swipe-remove {
