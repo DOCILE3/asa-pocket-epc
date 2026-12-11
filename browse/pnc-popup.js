@@ -83,7 +83,7 @@ function appendPartTable(section, parts, identity, addPartButton) {
     const item = {...identity, number:part.display_part_number, spec, catalogueQty:part.quantity};
     const varies = part.quantity === 'Varies';
     const actionCell = row.insertCell();
-    const add = varies ? null : addPartButton(item, 'Add', {cartIcon:true});
+    const add = varies ? null : addPartButton(item, 'Add', {iconOnly:true});
     if (add) actionCell.append(add);
     const partNumber = String(part.display_part_number ?? '').trim();
     const hasPartNumber = /^[A-Z0-9]{1,17}$/i.test(partNumber);
@@ -103,7 +103,7 @@ function appendPartTable(section, parts, identity, addPartButton) {
             catalogueQty:application.quantity,
             context:[identity.context, ...classifications, application.opc && 'Option ' + application.opc,
               [application.start_date,application.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
-          }, 'Add', {cartIcon:true});
+          }, 'Add', {iconOnly:true});
           if (add) entry.append(add);
         }
         entries.append(entry);
