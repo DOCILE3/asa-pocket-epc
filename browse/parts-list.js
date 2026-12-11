@@ -301,15 +301,26 @@ export function initPartsList() {
       plus.setAttribute('stroke', 'currentColor');
       plus.setAttribute('stroke-width', '1.8');
       plus.setAttribute('stroke-linecap', 'round');
-      icon.append(use, plus);
+      const tick = document.createElementNS(svgNamespace, 'path');
+      tick.setAttribute('d', 'M5 12l4 4L19 6');
+      tick.setAttribute('fill', 'none');
+      tick.setAttribute('stroke', 'currentColor');
+      tick.setAttribute('stroke-width', '2.4');
+      tick.setAttribute('stroke-linecap', 'round');
+      tick.setAttribute('stroke-linejoin', 'round');
+      tick.classList.add('add-success-tick');
+      icon.append(use, plus, tick);
       button.prepend(icon);
       button.classList.add('add-with-cart');
     }
     const feedback = element('span', '');
     feedback.className = 'parts-list-feedback';
     feedback.setAttribute('role', 'status');
+    let resetTick;
     button.addEventListener('click', async () => {
       button.disabled = true;
+      clearTimeout(resetTick);
+      button.classList.remove('add-succeeded');
       feedback.classList.remove('parts-list-error');
       try {
         const item = {...part, id:crypto.randomUUID(), number, name:part.name || 'Name unavailable',
@@ -317,6 +328,10 @@ export function initPartsList() {
         lines = await changeLines(current => [...current,item]);
         updateCount();
         feedback.textContent = 'Added · Order Qty ' + item.orderQty;
+        if (iconOnly) {
+          button.classList.add('add-succeeded');
+          resetTick = setTimeout(() => button.classList.remove('add-succeeded'), 1200);
+        }
       } catch {
         feedback.classList.add('parts-list-error');
         feedback.textContent = 'Could not add this part. Try again.';
