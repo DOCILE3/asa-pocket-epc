@@ -278,15 +278,15 @@ export function initPartsList() {
   });
   reloadLines();
 
-  return function addPartButton(part, label = 'Add to Parts List', {cartIcon = false, iconOnly = false} = {}) {
+  return function addPartButton(part, label = 'Add to Parts List', {iconOnly = false} = {}) {
     const number = String(part.number ?? '').trim();
     if (!/^[A-Z0-9]{1,17}$/.test(number)) return null;
     const button = element('button', iconOnly ? '' : label);
     button.type = 'button';
     button.className = 'add-to-parts-list';
     button.setAttribute('aria-label', (label === 'Add' ? 'Add to Parts List' : label) + ' · ' + number);
-    if (iconOnly) button.title = 'Add to Parts List';
-    if (cartIcon || iconOnly) {
+    if (iconOnly) {
+      button.title = 'Add to Parts List';
       const svgNamespace = 'http://www.w3.org/2000/svg';
       const icon = document.createElementNS(svgNamespace, 'svg');
       icon.setAttribute('width', '18');
