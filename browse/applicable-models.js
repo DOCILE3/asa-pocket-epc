@@ -2,6 +2,7 @@ import {get} from './browser.js';
 import {vehicleEntries} from './vehicle-name-filters.mjs';
 
 const node = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
+let nextModelGroup = 0;
 
 export function createApplicableModels({result, partNumber, currentModel, extraContent}) {
   const card = node('details', '');
@@ -58,16 +59,23 @@ function renderApplications(card, detailSection, count, result, currentModel) {
     byModel.get(model).push(row);
   }
   const groups = [...byModel];
+  const groupName = 'applicable-models-' + ++nextModelGroup;
   if (currentModel) groups.sort(([a], [b]) => Number(b === currentModel) - Number(a === currentModel));
   for (const [model, rows] of groups) {
     const first = rows[0];
     const vehicle = vehicleEntries.find(entry => entry.model === model && entry.catalogue === first.catalogue);
     const modelName = vehicle?.subVehicle || vehicle?.vehicle;
-    const modelLabel = [model, modelName && modelName !== model ? modelName : ''].filter(Boolean).join(' · ');
     const modelDetails = node('details', '');
     modelDetails.className = 'part-model-details';
-    const modelSummary = node('summary', modelLabel);
-    modelSummary.append(node('span', rows.length + (rows.length === 1 ? ' entry' : ' entries')));
+    modelDetails.setAttribute('name', groupName);
+    const modelSummary = node('summary', '');
+    const modelLabel = node('span', '');
+    modelLabel.className = 'part-model-label';
+    modelLabel.append(node('strong', model));
+    if (modelName && modelName !== model) modelLabel.append(node('span', modelName));
+    const entryCount = node('span', rows.length + (rows.length === 1 ? ' entry' : ' entries'));
+    entryCount.className = 'part-model-count';
+    modelSummary.append(modelLabel, entryCount);
     modelDetails.append(modelSummary);
     const entries = node('div', '');
     entries.className = 'part-entry-list';
