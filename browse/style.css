@@ -216,6 +216,8 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .add-to-parts-list { margin-block:.35rem; color:#fff; background:#ba242b; border-color:#dc464c; font-weight:700; min-height:44px; }
 .add-with-cart { display:inline-flex; align-items:center; justify-content:center; width:44px; padding-inline:0; }
 .add-with-cart svg { flex:none; }
+.add-with-cart:not(.add-succeeded) .add-success-tick,
+.add-with-cart.add-succeeded svg > :not(.add-success-tick) { display:none; }
 .parts-list-feedback { display:block; color:light-dark(#435161,#bac4cf); }
 .parts-list-feedback:empty, #parts-list-status:empty { display:none; }
 #parts-list-dialog {
