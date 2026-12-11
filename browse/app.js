@@ -1019,7 +1019,8 @@ function appendPartTable(section, parts, identity) {
       detailCell.colSpan = 4;
       const label = showCatalogueRows ? (varies ? 'Choose catalogue row' : 'Catalogue details') : 'Applicable Models';
       if (showCatalogueRows) detailCell.append(node('strong', label), entries);
-      if (hasPartNumber) detailCell.append(createApplicableModels({partNumber, currentModel:identity.model}));
+      const applicableModels = hasPartNumber ? createApplicableModels({partNumber, currentModel:identity.model}) : null;
+      if (applicableModels) detailCell.append(applicableModels);
       const toggle = node('button', '');
       toggle.type = 'button';
       toggle.className = 'pnc-detail-toggle';
@@ -1040,6 +1041,7 @@ function appendPartTable(section, parts, identity) {
         trigger.setAttribute('aria-expanded', 'false');
         trigger.addEventListener('click', () => {
           detailRow.hidden = !detailRow.hidden;
+          if (applicableModels) applicableModels.open = !detailRow.hidden && trigger === toggle;
           arrow.textContent = detailRow.hidden ? '▸' : '▾';
           for (const control of triggers) control.setAttribute('aria-expanded', String(!detailRow.hidden));
         });
