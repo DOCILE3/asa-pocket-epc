@@ -45,33 +45,24 @@ export function createApplicableModels({result, partNumber, currentModel, extraC
 function renderApplications(card, detailSection, count, result, currentModel) {
   const truncated = result.partApplicationsTruncated;
   const applications = result.partApplications ?? [];
-  const modelCount = new Set(applications.map(row => row.model_context).filter(Boolean)).size;
+  const groups = groupApplications(applications);
+  const modelCount = groups.filter(group => group.model).length;
   count.textContent = modelCount + (truncated ? '+' : '') + (modelCount === 1 && !truncated ? ' model' : ' models');
   detailSection.replaceChildren();
   if (!applications.length) {
     detailSection.append(node('p', 'No applicable models found.'));
     return;
   }
-  const byModel = new Map();
-  for (const row of applications) {
-    const model = row.model_context || 'Model not recorded';
-    if (!byModel.has(model)) byModel.set(model, []);
-    byModel.get(model).push(row);
-  }
-  const groups = [...byModel];
   const groupName = 'applicable-models-' + ++nextModelGroup;
-  if (currentModel) groups.sort(([a], [b]) => Number(b === currentModel) - Number(a === currentModel));
-  for (const [model, rows] of groups) {
-    const first = rows[0];
-    const vehicle = vehicleEntries.find(entry => entry.model === model && entry.catalogue === first.catalogue);
-    const modelName = vehicle?.subVehicle || vehicle?.vehicle;
+  if (currentModel) groups.sort((a, b) => Number(b.model === currentModel) - Number(a.model === currentModel));
+  for (const {model, modelName, rows} of groups) {
     const modelDetails = node('details', '');
     modelDetails.className = 'part-model-details';
     modelDetails.setAttribute('name', groupName);
     const modelSummary = node('summary', '');
     const modelLabel = node('span', '');
     modelLabel.className = 'part-model-label';
-    modelLabel.append(node('strong', model));
+    modelLabel.append(node('strong', model || 'Model not recorded'));
     if (modelName && modelName !== model) modelLabel.append(node('span', modelName));
     const entryCount = node('span', rows.length + (rows.length === 1 ? ' entry' : ' entries'));
     entryCount.className = 'part-model-count';
@@ -124,4 +115,35 @@ function renderApplications(card, detailSection, count, result, currentModel) {
     detailSection.append(modelDetails);
   }
   if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
+}
+
+function groupApplications(applications) {
+  const groups = new Map();
+  const entriesByScope = new Map();
+  for (const row of applications) {
+    const model = row.model_context;
+    const scope = JSON.stringify([model, row.catalogue]);
+    if (!entriesByScope.has(scope)) {
+      entriesByScope.set(scope, vehicleEntries.filter(entry => entry.model === model && entry.catalogue === row.catalogue));
+    }
+    const candidates = entriesByScope.get(scope);
+    const classifications = (row.classifications ?? []).filter(item => item?.code);
+    if (!classifications.length) addRow(row, candidates);
+    for (const item of classifications) {
+      addRow({...row, classifications:[item]}, candidates.filter(entry => !entry.classes || entry.classes.includes(item.code)), row);
+    }
+  }
+  return [...groups.values()].map(({model, modelName, rows}) => ({model, modelName, rows:[...rows.values()]}));
+
+  function addRow(row, candidates, source = row) {
+    const model = row.model_context;
+    const labels = new Set(candidates.map(({vehicle, subVehicle}) =>
+      subVehicle === 'Sedan' ? vehicle + ' Sedan' : subVehicle || vehicle));
+    const modelName = labels.size === 1 ? labels.values().next().value : '';
+    const key = JSON.stringify([model, modelName]);
+    if (!groups.has(key)) groups.set(key, {model, modelName, rows:new Map()});
+    const rows = groups.get(key).rows;
+    if (rows.has(source)) rows.get(source).classifications.push(...row.classifications);
+    else rows.set(source, row);
+  }
 }
