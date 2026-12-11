@@ -72,8 +72,9 @@ button[aria-pressed="true"] { border-color:#ff7779; }
   cursor:pointer; list-style:none; font-size:.9375rem; line-height:1.35;
 }
 .part-model-details > summary::-webkit-details-marker { display:none; }
-.part-model-label { display:flex; align-items:baseline; gap:.45rem; min-width:0; overflow-wrap:anywhere; }
-.part-model-label strong { flex:0 0 3.1em; font-weight:650; }
+.part-model-label { display:flex; align-items:baseline; gap:.45rem; min-width:0; overflow-wrap:normal; word-break:normal; }
+.part-model-label strong { flex:0 0 auto; white-space:nowrap; font-weight:650; }
+.part-model-label > span { min-width:0; overflow-wrap:normal; word-break:normal; hyphens:none; }
 .part-model-count { color:light-dark(#435161,#aebbc8); font-size:.8em; white-space:nowrap; }
 .part-model-details > summary::after {
   content:""; width:.36rem; height:.36rem; color:light-dark(#435161,#aebbc8);
