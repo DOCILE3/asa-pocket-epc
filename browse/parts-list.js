@@ -321,13 +321,14 @@ export function initPartsList() {
       button.disabled = true;
       clearTimeout(resetTick);
       button.classList.remove('add-succeeded');
+      feedback.textContent = '';
       feedback.classList.remove('parts-list-error');
       try {
         const item = {...part, id:crypto.randomUUID(), number, name:part.name || 'Name unavailable',
           orderQty:catalogueOrderQuantity(part.catalogueQty), note:''};
         lines = await changeLines(current => [...current,item]);
         updateCount();
-        feedback.textContent = 'Added · Order Qty ' + item.orderQty;
+        feedback.textContent = iconOnly ? 'Part added.' : 'Added · Order Qty ' + item.orderQty;
         if (iconOnly) {
           button.classList.add('add-succeeded');
           resetTick = setTimeout(() => button.classList.remove('add-succeeded'), 1200);

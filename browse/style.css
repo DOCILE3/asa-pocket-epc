@@ -164,9 +164,6 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bf
   grid-template-columns:minmax(0,1.35fr) minmax(0,1.15fr) minmax(0,.65fr);
 }
 :is(.pnc-compact-details,.parts-list-details) :is(.part-entry-date,.part-entry-option) { white-space:normal; }
-.pnc-compact .parts-list-feedback:not(.parts-list-error):not(:empty) {
-  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
-}
 footer { position:fixed; z-index:2; inset:auto 0 0; display:flex; justify-content:space-between; align-items:end; gap:1rem; padding:.65rem max(1.25rem,calc((100vw - 1180px)/2)) calc(.65rem + env(safe-area-inset-bottom)); background:light-dark(#f9fbfc,#1a2027); border-top:1px solid light-dark(#b7c3ce,#363e49); font-size:.82rem; }
 @media(min-width:800px){ .browse-tiles{grid-template-columns:repeat(4,minmax(0,1fr));} }
 @media(max-width:680px){ header{padding:1rem;} .search-tab{padding-inline:.35rem;font-size:.8rem;} }
@@ -224,6 +221,9 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .add-with-cart:not(.add-succeeded) .add-success-tick,
 .add-with-cart.add-succeeded svg > :not(.add-success-tick) { display:none; }
 .parts-list-feedback { display:block; color:light-dark(#435161,#bac4cf); }
+.add-with-cart + .parts-list-feedback:not(.parts-list-error):not(:empty) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
 .parts-list-feedback:empty, #parts-list-status:empty { display:none; }
 #parts-list-dialog {
   position:fixed; inset-block:5dvh auto; margin-block:0; overflow-anchor:none;
