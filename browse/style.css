@@ -250,20 +250,16 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .parts-list-details p,#order-sheet-rows p { margin:.2rem 0; }
 .parts-list-details label { margin-block:.5rem; }
 .parts-list-details textarea { display:block; width:100%; resize:vertical; }
-.part-summary > .part-applicable-details {
-  grid-column:1 / -1; margin:.5rem 0 0; border:0; border-radius:0; background:transparent;
-}
-.part-summary > .part-applicable-details > summary {
-  padding:.65rem 0; border-bottom:1px solid light-dark(#c8d2db,#333e49);
-}
-.part-summary > .part-applicable-details .part-detail-content { padding:0 0 .65rem; }
-:is(.pnc-compact-details,.parts-list-details) .part-applicable-details {
+:is(.pnc-compact-details,.parts-list-details) .part-applicable-details,
+#find-part-results > .part-applicable-details {
   margin:.5rem 0 0; border:0; border-radius:0; background:transparent;
 }
-:is(.pnc-compact-details,.parts-list-details) .part-applicable-details > summary {
+:is(.pnc-compact-details,.parts-list-details) .part-applicable-details > summary,
+#find-part-results > .part-applicable-details > summary {
   padding:.65rem 0; border-bottom:1px solid light-dark(#c8d2db,#333e49);
 }
-:is(.pnc-compact-details,.parts-list-details) .part-detail-content { padding:0 0 .65rem; }
+:is(.pnc-compact-details,.parts-list-details) .part-detail-content,
+#find-part-results > .part-applicable-details .part-detail-content { padding:0 0 .65rem; }
 #order-sheet-rows { margin-block:.65rem; }
 #order-sheet-rows article { break-inside:avoid; white-space:pre-wrap; overflow-wrap:anywhere; }
 #preview-order-sheet { margin-top:.6rem; color:#fff; background:#ba242b; border-color:#dc464c; font-weight:700; }
