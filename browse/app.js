@@ -784,7 +784,7 @@ function renderPartSearch(result, run) {
     context:!truncated && models.size === 1 ? representative.model_context : '',
     catalogueQty:!truncated && quantities.size === 1 ? representative.quantity : undefined,
     spec:result.partDetails?.part_spec?.text,
-  });
+  }, 'Add', {cartIcon:true});
   if (add) identity.append(add);
   summary.append(preview, identity);
   section.append(summary);

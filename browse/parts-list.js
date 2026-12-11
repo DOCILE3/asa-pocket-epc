@@ -278,13 +278,26 @@ export function initPartsList() {
   });
   reloadLines();
 
-  return function addPartButton(part, label = 'Add to Parts List') {
+  return function addPartButton(part, label = 'Add to Parts List', {cartIcon = false} = {}) {
     const number = String(part.number ?? '').trim();
     if (!/^[A-Z0-9]{1,17}$/.test(number)) return null;
     const button = element('button', label);
     button.type = 'button';
     button.className = 'add-to-parts-list';
     button.setAttribute('aria-label', (label === 'Add' ? 'Add to Parts List' : label) + ' · ' + number);
+    if (cartIcon) {
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const icon = document.createElementNS(svgNamespace, 'svg');
+      icon.setAttribute('width', '18');
+      icon.setAttribute('height', '18');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS(svgNamespace, 'use');
+      use.setAttribute('href', '#parts-cart-icon');
+      icon.append(use);
+      button.prepend(icon);
+      button.classList.add('add-with-cart');
+    }
     const feedback = element('span', '');
     feedback.className = 'parts-list-feedback';
     feedback.setAttribute('role', 'status');
