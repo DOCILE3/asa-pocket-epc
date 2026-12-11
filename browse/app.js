@@ -990,10 +990,11 @@ function appendPartTable(section, parts, identity) {
     if (add) actionCell.append(add);
     const partNumber = String(part.display_part_number ?? '').trim();
     const hasPartNumber = /^[A-Z0-9]{1,17}$/i.test(partNumber);
-    if (part.applications?.length || hasPartNumber) {
+    const showCatalogueRows = part.applications?.length && (varies || !hasPartNumber);
+    if (showCatalogueRows || hasPartNumber) {
       const entries = node('ul', '');
       entries.className = 'pnc-applications';
-      for (const application of part.applications ?? []) {
+      for (const application of showCatalogueRows ? part.applications : []) {
         const entry = node('li', '');
         const classifications = application.classifications?.length ? application.classifications : ['Classification: —'];
         for (const label of classifications) entry.append(node('div', label));
@@ -1016,8 +1017,8 @@ function appendPartTable(section, parts, identity) {
       detailRow.hidden = true;
       const detailCell = detailRow.insertCell();
       detailCell.colSpan = 4;
-      const label = varies ? 'Choose catalogue row' : entries.childElementCount ? 'Catalogue details' : 'Applicable Models';
-      if (entries.childElementCount) detailCell.append(node('strong', label), entries);
+      const label = showCatalogueRows ? (varies ? 'Choose catalogue row' : 'Catalogue details') : 'Applicable Models';
+      if (showCatalogueRows) detailCell.append(node('strong', label), entries);
       if (hasPartNumber) detailCell.append(createApplicableModels({partNumber, currentModel:identity.model}));
       const toggle = node('button', '');
       toggle.type = 'button';
