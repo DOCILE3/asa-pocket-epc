@@ -65,9 +65,26 @@ button[aria-pressed="true"] { border-color:#ff7779; }
 .part-applicable-details > summary { display:flex; justify-content:space-between; gap:1rem; padding:.85rem 1rem; cursor:pointer; font-weight:700; }
 .part-applicable-details > summary span { color:light-dark(#435161,#bac4cf); font-size:.9em; font-weight:500; }
 .part-detail-content { padding:0 1rem 1rem; }
-.part-model-details { border-top:1px solid light-dark(#b0bfcc,#46515f); }
-.part-model-details > summary { display:flex; justify-content:space-between; gap:.75rem; padding:.75rem .1rem; cursor:pointer; font-weight:700; }
-.part-model-details > summary span { color:light-dark(#435161,#bac4cf); font-size:.85em; font-weight:500; white-space:nowrap; }
+.part-model-details { border-top:1px solid light-dark(#c8d2db,#333e49); }
+.part-model-details > summary {
+  display:grid; grid-template-columns:minmax(0,1fr) max-content .55rem;
+  align-items:center; gap:.5rem; min-height:44px; padding:.25rem .3rem;
+  cursor:pointer; list-style:none; font-size:.9375rem; line-height:1.35;
+}
+.part-model-details > summary::-webkit-details-marker { display:none; }
+.part-model-label { display:flex; align-items:baseline; gap:.45rem; min-width:0; overflow-wrap:anywhere; }
+.part-model-label strong { flex:0 0 3.1em; font-weight:650; }
+.part-model-count { color:light-dark(#435161,#aebbc8); font-size:.8em; white-space:nowrap; }
+.part-model-details > summary::after {
+  content:""; width:.36rem; height:.36rem; color:light-dark(#435161,#aebbc8);
+  border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(-45deg);
+}
+.part-model-details[open] > summary {
+  background:light-dark(#e7edf3,#252d36);
+  box-shadow:inset 2px 0 light-dark(#b4222d,#ff858a);
+}
+.part-model-details[open] > summary::after { color:light-dark(#b4222d,#ff858a); transform:rotate(45deg); }
+.part-model-details > .part-entry-list { padding-top:.5rem; }
 .part-entry-heading,.part-entry-row { display:grid; grid-template-columns:minmax(8.5rem,1.5fr) minmax(7rem,1.15fr) minmax(4.1rem,.6fr); gap:.3rem; align-items:start; }
 .part-entry-heading { padding:0 .25rem .4rem; color:light-dark(#435161,#bac4cf); font-size:.78em; font-weight:700; }
 .part-entry-row { min-height:2.65rem; padding:.55rem .25rem; border-top:1px solid light-dark(#b0bfcc,#46515f); }
