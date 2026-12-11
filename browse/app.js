@@ -3,6 +3,7 @@ import {availableYears, matchingVehicleEntries, vehicleEntries} from './vehicle-
 import {setAppearance} from '../appearance.js';
 import {initDataPackSettings} from './settings-data-packs.js';
 import {initPartsList} from './parts-list.js';
+import {initPncPopup} from './pnc-popup.js';
 import {createApplicableModels} from './applicable-models.js';
 const $ = id => document.getElementById(id);
 const node = (tag, label) => Object.assign(document.createElement(tag), { textContent: label });
@@ -31,7 +32,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
 }
 
 let data, vehicleIndex = 0, routeIndex, activeDiagram;
-let searchRun = 0, diagramRun = 0, partsRun = 0;
+let searchRun = 0, diagramRun = 0;
 let savedCatalogueScroll;
 let series = [], page = 0, returnTile, swipe, slideTimer;
 const referenceHistory = [];
@@ -41,6 +42,20 @@ let category, categoryTileName, subgroupPosition, partsPosition, centerOnOpen = 
 let browseOwner = 'vehicles', genericResult, genericScope, genericRun = 0, genericModels;
 let genericSearchStarted = false;
 let genericClassificationModels = new Map();
+const pncPopup = initPncPopup({
+  dialog:$('parts-dialog'),
+  section:$('parts'),
+  addPartButton,
+  onOpen() {
+    partsPosition = {position:pagePosition(), diagramRun};
+  },
+  onClose() {
+    $('callout').value = '';
+    if (partsPosition?.diagramRun === diagramRun) restorePage(partsPosition.position);
+    partsPosition = undefined;
+  },
+});
+
 
 function currentBrowseVehicle() {
   return browseOwner === 'generic' ? genericResult : data?.vehicles[vehicleIndex];
@@ -464,7 +479,7 @@ accessSavedVehicles().then(entries => {
 });
 
 function resetDiagram() {
-  diagramRun++; partsRun++;
+  diagramRun++;
   clearTimeout(savedCatalogueScroll);
   clearTimeout(slideTimer);
   slideTimer = undefined;
@@ -474,7 +489,7 @@ function resetDiagram() {
   routeIndex = undefined; activeDiagram = undefined;
   $('diagram-viewer').closest('.drawing').style.minHeight = '';
   for (const id of ['diagram-viewer', 'callout', 'callout-label']) $(id).hidden = true;
-  $('parts-dialog').close();
+  pncPopup.close();
   adjacent.clear();
   releaseImage($('diagram'));
   for (const id of ['preview-previous', 'preview-next']) {
@@ -911,29 +926,18 @@ drawingPanel.addEventListener('touchcancel', () => {
   positionSlide(0);
 });
 
-function renderPartHeading(section, {model, pnc, partName}) {
-  section.replaceChildren(node('h2', [model, 'PNC ' + pnc].filter(Boolean).join(' · ')));
-  if (partName) {
-    const name = node('p', partName);
-    name.className = 'pnc-part-name';
-    section.append(name);
-  }
-}
-
-function renderParts(result) {
-  const section = $('parts');
+function vehiclePncView(result, chassis) {
   const view = result.presentation;
-  renderPartHeading(section, result);
   const status = {
     review_alternatives: 'Review alternatives',
     no_candidate_under_supported_rules: 'No candidate under supported rules',
     unresolved_no_candidate: 'Unresolved lookup',
     vehicle_not_found: 'Vehicle not found', ambiguous_vehicle: 'Ambiguous vehicle',
   };
-  if (view.status !== 'single_candidate') section.append(node('p', status[view.status] ?? view.status));
+  const messages = [];
+  if (view.status !== 'single_candidate') messages.push(status[view.status] ?? view.status);
   const blockers = [...new Set([...view.blockers, ...view.baseline_blockers])];
-  if (blockers.length) section.append(node('p', 'Open conditions: ' + blockers.join(', ')));
-  if (!view.physical_rows.length) return;
+  if (blockers.length) messages.push('Open conditions: ' + blockers.join(', '));
   const parts = view.physical_rows.map(part => ({
     ...part,
     applications: [{
@@ -943,123 +947,12 @@ function renderParts(result) {
       end_date: part.end_date,
     }],
   }));
-  appendPartTable(section, parts, {
-    name:result.partName, pnc:result.pnc, model:result.model, context:[result.model,data?.chassis].filter(Boolean).join(' · '),
-  });
+  return {...result, parts, messages, context:[result.model, chassis].filter(Boolean).join(' · ')};
 }
 
-function appendPartTable(section, parts, identity) {
-  const wrap = node('div', '');
-  wrap.className = 'table-wrap';
-  const table = node('table', '');
-  table.className = 'pnc-compact';
-  const header = table.createTHead().insertRow();
-  for (const label of ['Part Number', 'Qty', 'Part Spec']) {
-    const th = node('th', label);
-    th.scope = 'col';
-    header.append(th);
-  }
-  const actions = node('th', '');
-  actions.scope = 'col';
-  actions.setAttribute('aria-label', 'Parts List actions');
-  header.append(actions);
-  const body = table.createTBody();
-  for (const part of parts) {
-    const row = body.insertRow();
-    const details = part.source_row?.pbook?.descriptions;
-    const numberCell = row.insertCell();
-    const number = node('span', part.display_part_number ?? '—');
-    number.className = 'pnc-part-number';
-    numberCell.append(number);
-    if (part.immediate_replacement) {
-      number.classList.add('pnc-part-number-superseded');
-      const replacement = node('div', '');
-      replacement.className = 'pnc-new-part';
-      replacement.append(node('span', 'New P/N'), node('span', part.immediate_replacement));
-      numberCell.append(replacement);
-    }
-    row.insertCell().textContent = part.quantity ?? '—';
-    const specCell = row.insertCell();
-    const spec = [details?.part_spec?.text, part.supply_label, details?.remarks?.text, details?.color?.text]
-      .filter(Boolean).join(' · ');
-    specCell.textContent = spec || '—';
-    const item = {...identity, number:part.display_part_number, spec, catalogueQty:part.quantity};
-    const varies = part.quantity === 'Varies';
-    const actionCell = row.insertCell();
-    const add = varies ? null : addPartButton(item, 'Add');
-    if (add) actionCell.append(add);
-    const partNumber = String(part.display_part_number ?? '').trim();
-    const hasPartNumber = /^[A-Z0-9]{1,17}$/i.test(partNumber);
-    const showCatalogueRows = part.applications?.length && (varies || !hasPartNumber);
-    if (showCatalogueRows || hasPartNumber) {
-      const entries = node('ul', '');
-      entries.className = 'pnc-applications';
-      for (const application of showCatalogueRows ? part.applications : []) {
-        const entry = node('li', '');
-        const classifications = application.classifications?.length ? application.classifications : ['Classification: —'];
-        for (const label of classifications) entry.append(node('div', label));
-        entry.append(node('div', 'Option: ' + (application.opc || '—')),
-          node('div', [application.start_date ?? '—', application.end_date ?? '—'].join(' - ')));
-        if (varies) {
-          entry.append(node('div', 'Catalogue qty: ' + (application.quantity ?? '—')));
-          const add = addPartButton({...item, number:application.display_part_number,
-            catalogueQty:application.quantity,
-            context:[identity.context, ...classifications, application.opc && 'Option ' + application.opc,
-              [application.start_date,application.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
-          }, 'Add');
-          if (add) entry.append(add);
-        }
-        entries.append(entry);
-      }
-      const detailRow = body.insertRow();
-      detailRow.className = 'pnc-compact-details';
-      detailRow.id = 'pnc-details-' + row.rowIndex;
-      detailRow.hidden = true;
-      const detailCell = detailRow.insertCell();
-      detailCell.colSpan = 4;
-      const label = showCatalogueRows ? (varies ? 'Choose catalogue row' : 'Catalogue details') : 'Applicable Models';
-      if (showCatalogueRows) detailCell.append(node('strong', label), entries);
-      const applicableModels = hasPartNumber ? createApplicableModels({partNumber, currentModel:identity.model}) : null;
-      if (applicableModels) detailCell.append(applicableModels);
-      const toggle = node('button', '');
-      toggle.type = 'button';
-      toggle.className = 'pnc-detail-toggle';
-      toggle.setAttribute('aria-label', label + ' for ' + number.textContent);
-      const arrow = node('span', '▸');
-      arrow.setAttribute('aria-hidden', 'true');
-      number.replaceWith(toggle);
-      toggle.append(arrow, number);
-      const triggers = [toggle];
-      if (varies && entries.querySelector('.add-to-parts-list')) {
-        const choose = node('button', 'Choose');
-        choose.type = 'button';
-        actionCell.append(choose);
-        triggers.push(choose);
-      }
-      for (const trigger of triggers) {
-        trigger.setAttribute('aria-controls', detailRow.id);
-        trigger.setAttribute('aria-expanded', 'false');
-        trigger.addEventListener('click', () => {
-          detailRow.hidden = !detailRow.hidden;
-          if (applicableModels) applicableModels.open = !detailRow.hidden && trigger === toggle;
-          arrow.textContent = detailRow.hidden ? '▸' : '▾';
-          for (const control of triggers) control.setAttribute('aria-expanded', String(!detailRow.hidden));
-        });
-      }
-    }
-  }
-  wrap.append(table);
-  section.append(wrap);
-}
-
-function renderGenericParts({model, classification, year, pnc, partName, rows}) {
-  const section = $('parts');
-  renderPartHeading(section, {model, pnc, partName});
-  if (!rows.length) {
-    section.append(node('p', classification || year ? 'No catalogue part records match the selected filters.' :
-      'No catalogue part records for this model and subgroup.'));
-    return;
-  }
+function genericPncView({model, classification, year, pnc, partName, rows}) {
+  const messages = !rows.length ? [classification || year ? 'No catalogue part records match the selected filters.' :
+    'No catalogue part records for this model and subgroup.'] : [];
   const byPartNumber = new Map();
   for (const row of rows) {
     if (!byPartNumber.has(row.part_number)) byPartNumber.set(row.part_number, []);
@@ -1077,30 +970,20 @@ function renderGenericParts({model, classification, year, pnc, partName, rows}) 
       applications,
     });
   }
-  appendPartTable(section, parts, {name:partName, pnc, model, context:[model,classification,year].filter(Boolean).join(' · ')});
+  return {model, pnc, partName, parts, messages, context:[model, classification, year].filter(Boolean).join(' · ')};
 }
 
-async function showParts(pnc) {
+function showParts(pnc) {
   if (!activeDiagram || !pnc) return;
-  const run = ++partsRun;
   const generic = browseOwner === 'generic';
-  const dialog = $('parts-dialog');
+  const params = {...routeParams(), pnc};
+  const chassis = data?.chassis;
   $('callout').value = pnc;
   for (const marker of $('overlays').children) marker.setAttribute('aria-pressed', String(marker.dataset.pnc === pnc));
-  if (!dialog.open) {
-    partsPosition = { position:pagePosition(), diagramRun };
-    dialog.showModal();
-  }
-  $('parts').replaceChildren(node('p', 'Looking up PNC ' + pnc + '…'));
-  try {
-    const result = await get(generic ? '/api/generic/parts' : '/api/parts', { ...routeParams(), pnc });
-    if (run === partsRun) {
-      if (generic) renderGenericParts(result);
-      else renderParts(result);
-    }
-  } catch (error) {
-    if (run === partsRun) $('parts').replaceChildren(node('p', error.message));
-  }
+  return pncPopup.show(pnc, async () => {
+    const result = await get(generic ? '/api/generic/parts' : '/api/parts', params);
+    return generic ? genericPncView(result) : vehiclePncView(result, chassis);
+  });
 }
 
 $('vehicle').addEventListener('change', () => showVehicle());
@@ -1164,13 +1047,6 @@ $('back-to-categories').addEventListener('click', backToCategories);
 $('back-to-diagrams').addEventListener('click', backFromDiagram);
 $('previous-diagram').addEventListener('click', () => moveDiagram(-1));
 $('next-diagram').addEventListener('click', () => moveDiagram(1));
-$('parts-dialog').addEventListener('close', () => {
-  if ($('parts-dialog').open) return;
-  partsRun++;
-  $('callout').value = '';
-  if (partsPosition?.diagramRun === diagramRun) restorePage(partsPosition.position);
-  partsPosition = undefined;
-});
 $('callout').addEventListener('change', event => showParts(event.target.value));
 $('search').addEventListener('submit', event => {
   event.preventDefault();
