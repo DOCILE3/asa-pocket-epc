@@ -1493,6 +1493,12 @@ function renderPartSearch(result, run) {
           const classification = node('details', '');
           classification.className = 'part-classification';
           classification.append(node('summary', item.code));
+          classification.addEventListener('toggle', () => {
+            if (!classification.open) return;
+            for (const popup of detailSection.querySelectorAll('.part-classification[open]')) {
+              if (popup !== classification) popup.open = false;
+            }
+          });
           if (item.name) {
             const name = node('span', '');
             name.className = 'part-classification-name';
