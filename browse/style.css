@@ -127,6 +127,8 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bf
 .pnc-applications li + li { border-top:1px solid light-dark(#b0bfcc,#46515f); margin-top:.45rem; padding-top:.45rem; }
 .pnc-compact { font-size:.9rem; }
 .pnc-compact th,.pnc-compact td { padding:.2rem .25rem; vertical-align:middle; overflow-wrap:anywhere; }
+.pnc-compact th:first-child,
+.pnc-compact :is(th,td):nth-child(2) { white-space:nowrap; }
 .pnc-compact :is(th,td):nth-child(2) { text-align:center; }
 .pnc-compact :is(th,td):nth-child(4) { width:1%; text-align:right; padding-right:0; }
 .pnc-compact button { min-height:44px; padding-inline:.35rem; }
@@ -134,7 +136,7 @@ th,td { text-align:left; padding:.5rem; border-bottom:1px solid light-dark(#b0bf
 .pnc-compact .pnc-detail-toggle {
   display:flex; align-items:center; gap:.25rem; padding:.15rem 0; border:0; background:transparent; text-align:left;
 }
-.pnc-compact .pnc-part-number,.pnc-compact .pnc-new-part span { white-space:normal; overflow-wrap:anywhere; }
+.pnc-compact .pnc-part-number,.pnc-compact .pnc-new-part span { white-space:nowrap; overflow-wrap:normal; }
 .pnc-compact .pnc-compact-details td { padding:.5rem; background:light-dark(#eef3f7,#14191f); }
 .pnc-compact-details .add-to-parts-list { margin-top:.25rem; }
 .pnc-compact-details .part-applicable-details { margin:.65rem 0 0; }
