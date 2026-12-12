@@ -13,7 +13,10 @@
   --accent:light-dark(var(--action),color-mix(in srgb,var(--action),#fff 45%));
   --action-border:light-dark(var(--action),color-mix(in srgb,var(--action),#fff 27%));
   --selected:light-dark(#f3e1df,#303b45);
-  --cart:light-dark(#f3e1df,color-mix(in srgb,var(--action) 28%,var(--surface)));
+  --brand-red:light-dark(#ae1825,#ff6668);
+  --cart-text:light-dark(#a81c2c,#ff858a);
+  --cart:light-dark(#f9e0e3,#42242c);
+  --settings-selection:#ed0012;
   --radius:.625rem;
   --panel-radius:1rem;
   color:var(--text);
