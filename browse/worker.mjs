@@ -16,6 +16,18 @@ const specs=[
 const history=new Map();
 let sqlite;
 
+// Passenger Car B, group 11-100. Desktop ASA confirms these models for the
+// three gasket PNCs. Keep the exceptions tied to the audited source records.
+const sedanGasketModels = ['C61A', 'C62A', 'C63A', 'C64A', 'C72A', 'C73A', 'C74A'];
+const gasketApplications = new Map([
+  ['A0166500A', {
+    offsets: [620693, 423495],
+    models: ['C11V', 'C12V', 'C12W', 'C14V', 'C14W', 'C32V', 'C34V', 'C34W', 'C37W'],
+  }],
+  ['A0267600A', {offsets: [638129, 415665, 6279], models: sedanGasketModels}],
+  ['A0367100A', {offsets: [602777, 400100, 6069], models: sedanGasketModels}],
+]);
+
 function unavailablePack(message) {
   return Object.assign(new Error(message), {name:'UnavailableDataPack'});
 }
@@ -179,7 +191,7 @@ async function dispatch(request){
           cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc,
           CASE WHEN cr.main_group IS NOT NULL AND cr.sub_group IS NOT NULL THEN cr.main_group ELSE h.main_group END AS scope_main,
           CASE WHEN cr.main_group IS NOT NULL AND cr.sub_group IS NOT NULL THEN cr.sub_group ELSE h.sub_group END AS scope_sub,
-          cr.classifications_json,COUNT(*) AS source_rows
+          cr.classifications_json,COUNT(*) AS source_rows,MIN(cr.offset) AS source_offset
           FROM catalogue_record cr LEFT JOIN pnc pn ON pn.code=cr.pnc
           LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
           LEFT JOIN catalogue_record h ON NULLIF(TRIM(cr.model_context),'') IS NULL
@@ -208,12 +220,17 @@ async function dispatch(request){
           }
         }
         const applications=partRows.map(row=>{
+          const {source_offset, ...application}=row;
           const model = applicableModel(row);
           const key=model+'\u0000'+row.catalogue;
+          const gasket = gasketApplications.get(row.catalogue);
+          const gasketException = !model && row.scope_main === 11 && row.scope_sub === 100
+            && row.source_rows === 1 && gasket?.offsets.includes(source_offset);
           let codes=[];
           try { codes=JSON.parse(row.classifications_json??'[]')??[]; } catch {}
           const names=labelsByScope.get(key)??new Map();
-          return {...row,applicable_model:model,shared_applicable_models:sharedModels.get(row),
+          return {...application,applicable_model:model,
+            shared_applicable_models:gasketException ? gasket.models : sharedModels.get(row),
             classifications:codes.map(code=>({code,name:names.get(code)??''}))};
         });
         const evidence=lookupReplacement('stored-catalogue',partNumber);
