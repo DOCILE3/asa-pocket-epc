@@ -60,6 +60,33 @@ function queryFor(request){
   return query;
 }
 
+function singleCatalogueModels(db, rows) {
+  const catalogues = [...new Set(rows
+    .filter(row => row.catalogue && !row.model_context?.trim())
+    .map(row => row.catalogue))];
+  if (!catalogues.length) return new Map();
+
+  // Require one model in VINFO and corroborating labelled rows in this catalogue.
+  // A conflicting model anywhere in the catalogue rules out the fallback.
+  const sql = `WITH declared AS (
+    SELECT catalogue, MIN(TRIM(model)) AS model
+    FROM vinfo
+    WHERE catalogue IN (SELECT value FROM json_each(?)) AND NULLIF(TRIM(model),'') IS NOT NULL
+    GROUP BY catalogue
+    HAVING COUNT(DISTINCT TRIM(model)) = 1
+  )
+  SELECT d.catalogue, d.model FROM declared d
+  WHERE EXISTS (
+    SELECT 1 FROM catalogue_record cr
+    WHERE cr.catalogue = d.catalogue AND TRIM(cr.model_context) = d.model
+  ) AND NOT EXISTS (
+    SELECT 1 FROM catalogue_record cr
+    WHERE cr.catalogue = d.catalogue AND NULLIF(TRIM(cr.model_context),'') <> d.model
+  )`;
+  const supported = db.exec({sql, bind:[JSON.stringify(catalogues)], rowMode:'object', returnValue:'resultRows'});
+  return new Map(supported.map(({catalogue, model}) => [catalogue, model]));
+}
+
 async function dataPackStatus(root,spec) {
   let directory,handle;
   try {
@@ -110,7 +137,9 @@ async function dispatch(request){
             cr.start_date,cr.end_date,cr.quantity,cr.opc,cr.classifications_json
           ORDER BY cr.model_context,cr.catalogue,cr.pnc,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc LIMIT 501`;
         const partRows=mainDb.exec({sql:applicationSql,bind:[partNumber],rowMode:'object',returnValue:'resultRows'});
-        const models=[...new Set(partRows.map(row=>row.model_context).filter(Boolean))];
+        const fallbackModels = singleCatalogueModels(mainDb, partRows);
+        const applicableModel = row => row.model_context?.trim() || fallbackModels.get(row.catalogue) || null;
+        const models=[...new Set(partRows.map(applicableModel).filter(Boolean))];
         const labelsByScope=new Map();
         if(models.length){
           const labels=mainDb.exec({sql:`SELECT DISTINCT v.model,v.catalogue,json_extract(item.value,'$.code') AS code,d.text
@@ -125,11 +154,12 @@ async function dispatch(request){
           }
         }
         const applications=partRows.map(row=>{
-          const key=row.model_context+'\u0000'+row.catalogue;
+          const model = applicableModel(row);
+          const key=model+'\u0000'+row.catalogue;
           let codes=[];
           try { codes=JSON.parse(row.classifications_json??'[]')??[]; } catch {}
           const names=labelsByScope.get(key)??new Map();
-          return {...row,classifications:codes.map(code=>({code,name:names.get(code)??''}))};
+          return {...row,applicable_model:model,classifications:codes.map(code=>({code,name:names.get(code)??''}))};
         });
         const evidence=lookupReplacement('stored-catalogue',partNumber);
         const primary=evidence.records[partNumber];

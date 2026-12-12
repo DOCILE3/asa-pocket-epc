@@ -121,7 +121,7 @@ function groupApplications(applications) {
   const groups = new Map();
   const entriesByScope = new Map();
   for (const row of applications) {
-    const model = row.model_context;
+    const model = row.applicable_model ?? row.model_context;
     const scope = JSON.stringify([model, row.catalogue]);
     if (!entriesByScope.has(scope)) {
       entriesByScope.set(scope, vehicleEntries.filter(entry => entry.model === model && entry.catalogue === row.catalogue));
@@ -136,7 +136,7 @@ function groupApplications(applications) {
   return [...groups.values()].map(({model, modelName, rows}) => ({model, modelName, rows:[...rows.values()]}));
 
   function addRow(row, candidates, source = row) {
-    const model = row.model_context;
+    const model = row.applicable_model ?? row.model_context;
     const labels = new Set(candidates.map(({vehicle, subVehicle}) =>
       subVehicle === 'Sedan' ? vehicle + ' Sedan' : subVehicle || vehicle));
     const modelName = labels.size === 1 ? labels.values().next().value : '';
