@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.2.22</title>
+<title>ASA Pocket EPC · v3.2.23</title>
+<link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon.svg">
@@ -13,7 +14,7 @@
 <body>
 <header>
   <div class="brand"><span class="brand-mark">ASA</span> Pocket EPC
-    <small class="app-version">v3.2.22</small>
+    <small class="app-version">v3.2.23</small>
   </div>
   <div class="header-actions">
     <button id="open-parts-list" class="parts-cart-pill" type="button" data-open-parts-list aria-labelledby="header-parts-label header-parts-count" title="Parts List">
@@ -43,27 +44,24 @@
   <p class="welcome-note">Your data stays on this device and can be used offline.</p>
 </section>
 <div id="search-page">
-<nav class="search-tabs" role="tablist" aria-label="Search type">
-  <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">Vehicles</button>
-  <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find A Part</button>
-  <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic Search</button>
-</nav>
 <section id="panel-vehicles" class="search tab-panel" role="tabpanel" aria-labelledby="tab-vehicles" tabindex="0">
   <h1>Vehicles</h1>
-  <div id="saved-vehicles" class="saved-vehicles">
-    <label for="saved-chassis">Saved Vehicles</label>
-    <select id="saved-chassis" disabled><option value="">Loading saved vehicles…</option></select>
-    <p id="saved-status" role="status"></p>
-  </div>
-  <form id="search">
-    <label for="chassis">Chassis Number</label>
-    <input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off">
-    <div class="input-row chassis-actions">
-      <button>Find Chassis</button>
-      <button id="clear-chassis" class="clear-search" type="button">Clear</button>
-      <button id="edit-saved-vehicle" type="button" aria-controls="save-vehicle" aria-expanded="false" hidden>Save Vehicle</button>
+  <div class="search-controls">
+    <div id="saved-vehicles" class="saved-vehicles">
+      <label for="saved-chassis">Saved Vehicles</label>
+      <select id="saved-chassis" disabled><option value="">Loading saved vehicles…</option></select>
+      <p id="saved-status" role="status"></p>
     </div>
-  </form>
+    <form id="search">
+      <label for="chassis">Chassis Number</label>
+      <input id="chassis" name="chassis" maxlength="18" required placeholder="e.g. C73A-0001620" spellcheck="false" autocomplete="off">
+      <div class="input-row chassis-actions">
+        <button>Find Chassis</button>
+        <button id="clear-chassis" class="clear-search" type="button">Clear</button>
+        <button id="edit-saved-vehicle" type="button" aria-controls="save-vehicle" aria-expanded="false" hidden>Save Vehicle</button>
+      </div>
+    </form>
+  </div>
   <p id="status" role="status"></p>
 <section id="vehicle-panel" hidden>
   <div id="vehicle-choice" hidden><label for="vehicle">Vehicle record</label><select id="vehicle"></select></div>
@@ -120,16 +118,17 @@
 </section>
 <section id="panel-find-part" class="tab-panel" role="tabpanel" aria-labelledby="tab-find-part" tabindex="0" hidden>
   <h1>Find A Part</h1>
-  <form id="find-part-form">
+  <form id="find-part-form" class="search-controls">
     <label for="find-part-number">Part Number</label>
-    <div class="input-row"><input id="find-part-number" name="partNumber" maxlength="17" required placeholder="e.g. MR166160" spellcheck="false" autocomplete="off"><button>Find Part</button><button class="clear-search" type="reset">Clear</button></div>
+    <input id="find-part-number" name="partNumber" maxlength="17" required placeholder="e.g. MR166160" spellcheck="false" autocomplete="off">
+    <div class="input-row"><button>Find Part</button><button class="clear-search" type="reset">Clear</button></div>
   </form>
   <p id="find-part-status" role="status" aria-live="polite"></p>
   <section id="find-part-results" aria-live="polite"></section>
 </section>
 <section id="panel-generic" class="tab-panel" role="tabpanel" aria-labelledby="tab-generic" tabindex="0" hidden>
   <h1>Generic Search</h1>
-  <form id="generic-form">
+  <form id="generic-form" class="search-controls">
     <div class="generic-fields">
       <label>Vehicle Name<select id="generic-vehicle" required disabled><option value="">Choose vehicle</option></select></label>
       <label>Sub Vehicle Name<select id="generic-sub-vehicle" disabled><option value="">Any</option></select></label>
@@ -166,7 +165,6 @@
     <button id="settings-data-tab" type="button" role="tab" aria-controls="settings-data" aria-selected="false" tabindex="-1">Data pack</button>
   </div>
   <section id="settings-appearance" role="tabpanel" aria-labelledby="settings-appearance-tab">
-    <h2>Colour theme</h2>
     <section class="appearance-mode" aria-labelledby="appearance-mode-title">
       <h2 id="appearance-mode-title">Light or dark</h2>
       <div class="input-row">
@@ -236,6 +234,13 @@
   <p id="parts-list-status" role="status"></p>
 </dialog>
 </main>
-<footer>Experimental candidate results. Verify fitment before ordering.</footer>
+<footer>
+  <p>Experimental candidate results. Verify fitment before ordering.</p>
+  <nav id="search-tabs" class="search-tabs" role="tablist" aria-label="Search type">
+    <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">Vehicles</button>
+    <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find A Part</button>
+    <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic Search</button>
+  </nav>
+</footer>
 </body>
 </html>
