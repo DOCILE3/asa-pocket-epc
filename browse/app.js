@@ -60,6 +60,7 @@ const searchTabs = [...document.querySelectorAll('[data-search-tab]')];
 function selectSearchTab(name, {focus = false} = {}) {
   const selected = searchTabs.find(tab => tab.dataset.searchTab === name);
   if (!selected) return;
+  const changed = selected.getAttribute('aria-selected') !== 'true';
   const changesCatalogue = name !== 'find-part' && name !== browseOwner;
   if (changesCatalogue) catalogue.reset();
   for (const tab of searchTabs) {
@@ -74,7 +75,8 @@ function selectSearchTab(name, {focus = false} = {}) {
     catalogue.show({position:false});
   }
   if (name === 'generic') loadGenericModels();
-  if (focus) selected.focus();
+  if (changed) window.scrollTo({top:0, behavior:'instant'});
+  if (focus) selected.focus({preventScroll:true});
 }
 for (const [index, tab] of searchTabs.entries()) {
   tab.addEventListener('click', () => selectSearchTab(tab.dataset.searchTab));
@@ -180,7 +182,9 @@ refreshPackStatus();
 
 function renderHome() {
   const showingSettings = !$('settings-page').hidden;
-  $('search-page').hidden = showingSettings || needsDataPacks;
+  const showingSearch = !showingSettings && !needsDataPacks;
+  $('search-page').hidden = !showingSearch;
+  $('search-tabs').hidden = !showingSearch;
   $('welcome-page').hidden = showingSettings || !needsDataPacks;
 }
 
