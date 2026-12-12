@@ -163,26 +163,37 @@ export function createCatalogue(imageDb, history, mainDb) {
           json_extract(record_json,'$.physical.illustration') AS illustration,
           json_extract(record_json,'$.physical.start') AS start_date,
           json_extract(record_json,'$.physical.end') AS end_date,
-          (? IS NULL OR COALESCE(json_array_length(record_json,'$.physical.classes'), 0)=0
-            OR EXISTS (SELECT 1 FROM json_each(g.record_json,'$.physical.classes')
-              WHERE value IN (SELECT value FROM json_each(?)))) AS eligible
+          json_extract(record_json,'$.physical.classes') AS classifications
         FROM group_record AS g
         WHERE disc IN (SELECT disc FROM catalogue_source WHERE catalogue=?)
-          AND catalogue=? AND model=? AND kind IN ('SGROUP','BGROUP')`,
-      classes ? JSON.stringify(classes) : null, classes ? JSON.stringify(classes) : null, catalogue, catalogue, model);
+          AND catalogue=? AND model=? AND kind IN ('SGROUP','BGROUP')`, catalogue, catalogue, model);
     const menuKey = ({disc, main, sub}) => JSON.stringify([disc, main, sub]);
     const menu = new Map();
-    // SQLite returns 0/1. The menu uses false for an excluded subgroup and
-    // undefined when there is no menu record for the diagram.
-    const eligible = row => Boolean(row.eligible) && overlapsYear(year, row.start_date, row.end_date);
+    const eligible = row => overlapsYear(year, row.start_date, row.end_date);
     for (const row of records) {
+      row.classes = JSON.parse(row.classifications ?? '[]') ?? [];
       if (row.kind === 'SGROUP') {
         const key = menuKey(row);
-        menu.set(key, menu.get(key) || eligible(row));
+        if (!menu.has(key)) menu.set(key, []);
+        if (eligible(row)) menu.get(key).push(row.classes);
       }
     }
-    const diagrams = records.filter(row => row.kind === 'BGROUP' && eligible(row) && menu.get(menuKey(row)) !== false);
-    return new Set(diagrams.map(row => diagramSourceKey(row.main, row.sub, row.illustration, row.offset)));
+    const diagrams = new Map();
+    for (const row of records) {
+      if (row.kind !== 'BGROUP' || !eligible(row)) continue;
+      // An absent menu record leaves the diagram eligible. With a menu record,
+      // the illustration and menu must agree on at least one allowed class.
+      const menuClasses = menu.get(menuKey(row));
+      if (menuClasses && !menuClasses.length) continue;
+      const matching = classes?.filter(code =>
+        (!row.classes.length || row.classes.includes(code)) &&
+        (!menuClasses || menuClasses.some(codes => !codes.length || codes.includes(code)))) ?? null;
+      if (matching && !matching.length) continue;
+      const key = diagramSourceKey(row.main, row.sub, row.illustration, row.offset);
+      const previous = diagrams.get(key);
+      diagrams.set(key, matching && previous ? [...new Set([...previous, ...matching])] : matching);
+    }
+    return diagrams;
   }
 
   function genericBrowse(model, classification = '', scope = {}) {
@@ -199,16 +210,22 @@ export function createCatalogue(imageDb, history, mainDb) {
         if (!classificationMatchesYear(catalogue, model, classification, year)) continue;
         if (!classificationLabels(model, catalogue).has(classification)) continue;
         classes = [classification];
+      } else if (year) {
+        const known = classes ?? [...classificationLabels(model, catalogue).keys()];
+        const inYear = known.filter(code => classificationMatchesYear(catalogue, model, code, year));
+        if (classes || inYear.length < known.length) classes = inYear;
+        if (classes && !classes.length) continue;
       }
       const diagrams = classes || year ? matchingDiagramSources(model, catalogue, classes, year) : null;
-      allowed.set(catalogue, {classes, diagrams});
+      allowed.set(catalogue, {diagrams});
     }
     if (classification && !allowed.size) throw inputError('Choose a classification for this model.');
     const byDiagram = new Map();
     for (const row of sources) {
       const {group, subgroup, illustration, catalogue, source_offset: offset, hotspot_source_status: hotspotStatus} = row;
       const restriction = allowed.get(catalogue);
-      if (!restriction || (restriction.diagrams && !restriction.diagrams.has(diagramSourceKey(group, subgroup, illustration, offset)))) continue;
+      const sourceKey = diagramSourceKey(group, subgroup, illustration, offset);
+      if (!restriction || (restriction.diagrams && !restriction.diagrams.has(sourceKey))) continue;
       const routeKey = [group, subgroup, illustration].join('/');
       if (!byDiagram.has(routeKey)) byDiagram.set(routeKey, {
         group, subgroup, illustration, available:true,
@@ -217,7 +234,8 @@ export function createCatalogue(imageDb, history, mainDb) {
         thumbnail:thumbnailQuery.get(group, subgroup)?.illustration_id ?? illustration,
         sources:[],
       });
-      byDiagram.get(routeKey).sources.push({catalogue, hotspotStatus, classes:restriction.classes});
+      const classes = restriction.diagrams?.get(sourceKey) ?? null;
+      byDiagram.get(routeKey).sources.push({catalogue, hotspotStatus, classes});
     }
     const result = {model, classification, year, routes:[...byDiagram.values()]};
     if (history.size >= 16) history.delete(history.keys().next().value);
@@ -326,7 +344,12 @@ export function createCatalogue(imageDb, history, mainDb) {
     if (!validHotspots(genericMarkers(route)).some(row => row.pnc === pnc))
       throw inputError('Choose a hotspot on this diagram.');
     const rows = [];
-    const catalogues = new Map(route.sources.map(source => [source.catalogue,source.classes]));
+    const catalogues = new Map();
+    for (const {catalogue, classes} of route.sources) {
+      const previous = catalogues.get(catalogue);
+      if (previous === null) continue;
+      catalogues.set(catalogue, classes ? [...new Set([...(previous ?? []), ...classes])] : null);
+    }
     for (const catalogue of catalogues.keys()) {
       // Continuation rows inherit the group codes from their own model and PNC header.
       rows.push(...mainRows(`SELECT cr.catalogue,cr.part_number,cr.quantity,cr.opc,cr.start_date,cr.end_date,
