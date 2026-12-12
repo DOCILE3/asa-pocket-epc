@@ -87,6 +87,54 @@ function singleCatalogueModels(db, rows) {
   return new Map(supported.map(({catalogue, model}) => [catalogue, model]));
 }
 
+function sharedCatalogueModels(db, rows) {
+  const fallbackRows = rows.filter(row => row.catalogue && !row.model_context?.trim()
+    && row.scope_main != null && row.scope_sub != null);
+  if (!fallbackRows.length) return new Map();
+
+  const scopeKey = (catalogue, main, sub) => JSON.stringify([catalogue, main, sub]);
+  const scopes = new Map();
+  for (const {catalogue, scope_main, scope_sub} of fallbackRows) {
+    scopes.set(scopeKey(catalogue, scope_main, scope_sub), [catalogue, scope_main, scope_sub]);
+  }
+  // A shared subgroup qualifies only when every VINFO model has that subgroup.
+  const sql = `WITH scopes AS (
+    SELECT json_extract(value,'$[0]') AS catalogue,
+      json_extract(value,'$[1]') AS main, json_extract(value,'$[2]') AS sub
+    FROM json_each(?)
+  ), declared AS (
+    SELECT DISTINCT v.catalogue, TRIM(v.model) AS model
+    FROM vinfo v
+    WHERE v.catalogue IN (SELECT catalogue FROM scopes) AND NULLIF(TRIM(v.model),'') IS NOT NULL
+  )
+  SELECT s.catalogue, s.main, s.sub, d.model,
+    EXISTS (
+      SELECT 1 FROM catalogue_source cs
+      JOIN group_record g INDEXED BY group_lookup
+        ON g.disc=cs.disc AND g.catalogue=cs.catalogue AND g.model=d.model
+      WHERE cs.catalogue=s.catalogue
+        AND CAST(g.main AS INTEGER)=s.main AND CAST(g.sub AS INTEGER)=s.sub
+    ) AS has_subgroup
+  FROM scopes s JOIN declared d USING(catalogue)
+  ORDER BY d.model`;
+  const results = db.exec({sql, bind:[JSON.stringify([...scopes.values()])],
+    rowMode:'object', returnValue:'resultRows'});
+  const byScope = new Map();
+  for (const {catalogue, main, sub, model, has_subgroup} of results) {
+    const key = scopeKey(catalogue, main, sub);
+    if (!byScope.has(key)) byScope.set(key, {models:[], complete:true});
+    const scope = byScope.get(key);
+    scope.models.push(model);
+    if (!has_subgroup) scope.complete = false;
+  }
+  const shared = new Map();
+  for (const row of fallbackRows) {
+    const scope = byScope.get(scopeKey(row.catalogue, row.scope_main, row.scope_sub));
+    if (scope?.complete && scope.models.length > 1) shared.set(row, scope.models);
+  }
+  return shared;
+}
+
 async function dataPackStatus(root,spec) {
   let directory,handle;
   try {
@@ -129,15 +177,21 @@ async function dispatch(request){
         if(!/^[A-Z0-9]{1,17}$/.test(partNumber))throw Error('Enter an exact alphanumeric part number.');
         const applicationSql=`SELECT cr.model_context,cr.catalogue,cr.pnc,d.text AS pnc_description,
           cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.quantity,cr.opc,
+          CASE WHEN cr.main_group IS NOT NULL AND cr.sub_group IS NOT NULL THEN cr.main_group ELSE h.main_group END AS scope_main,
+          CASE WHEN cr.main_group IS NOT NULL AND cr.sub_group IS NOT NULL THEN cr.sub_group ELSE h.sub_group END AS scope_sub,
           cr.classifications_json,COUNT(*) AS source_rows
           FROM catalogue_record cr LEFT JOIN pnc pn ON pn.code=cr.pnc
           LEFT JOIN description d ON d.language='GB' AND d.id=pn.description_id
+          LEFT JOIN catalogue_record h ON NULLIF(TRIM(cr.model_context),'') IS NULL
+            AND (cr.main_group IS NULL OR cr.sub_group IS NULL)
+            AND h.catalogue=cr.catalogue AND h.pnc=cr.pnc AND h.offset=cr.header_offset
           WHERE cr.part_number=?
           GROUP BY cr.model_context,cr.catalogue,cr.pnc,d.text,cr.main_group,cr.sub_group,
-            cr.start_date,cr.end_date,cr.quantity,cr.opc,cr.classifications_json
+            cr.start_date,cr.end_date,cr.quantity,cr.opc,cr.classifications_json,scope_main,scope_sub
           ORDER BY cr.model_context,cr.catalogue,cr.pnc,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc LIMIT 501`;
         const partRows=mainDb.exec({sql:applicationSql,bind:[partNumber],rowMode:'object',returnValue:'resultRows'});
         const fallbackModels = singleCatalogueModels(mainDb, partRows);
+        const sharedModels = sharedCatalogueModels(mainDb, partRows);
         const applicableModel = row => row.model_context?.trim() || fallbackModels.get(row.catalogue) || null;
         const models=[...new Set(partRows.map(applicableModel).filter(Boolean))];
         const labelsByScope=new Map();
@@ -159,7 +213,8 @@ async function dispatch(request){
           let codes=[];
           try { codes=JSON.parse(row.classifications_json??'[]')??[]; } catch {}
           const names=labelsByScope.get(key)??new Map();
-          return {...row,applicable_model:model,classifications:codes.map(code=>({code,name:names.get(code)??''}))};
+          return {...row,applicable_model:model,shared_applicable_models:sharedModels.get(row),
+            classifications:codes.map(code=>({code,name:names.get(code)??''}))};
         });
         const evidence=lookupReplacement('stored-catalogue',partNumber);
         const primary=evidence.records[partNumber];

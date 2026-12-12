@@ -121,29 +121,30 @@ function groupApplications(applications) {
   const groups = new Map();
   const entriesByScope = new Map();
   for (const row of applications) {
-    const model = row.applicable_model ?? row.model_context;
-    const scope = JSON.stringify([model, row.catalogue]);
-    if (!entriesByScope.has(scope)) {
-      entriesByScope.set(scope, vehicleEntries.filter(entry => entry.model === model && entry.catalogue === row.catalogue));
-    }
-    const candidates = entriesByScope.get(scope);
+    const models = row.shared_applicable_models ?? [row.applicable_model ?? row.model_context];
     const classifications = (row.classifications ?? []).filter(item => item?.code);
-    if (!classifications.length) addRow(row, candidates);
-    for (const item of classifications) {
-      addRow({...row, classifications:[item]}, candidates.filter(entry => !entry.classes || entry.classes.includes(item.code)), row);
+    for (const model of models) {
+      const scope = JSON.stringify([model, row.catalogue]);
+      if (!entriesByScope.has(scope)) {
+        entriesByScope.set(scope, vehicleEntries.filter(entry => entry.model === model && entry.catalogue === row.catalogue));
+      }
+      const candidates = entriesByScope.get(scope);
+      if (!classifications.length) addRow(model, row, [], candidates);
+      for (const item of classifications) {
+        addRow(model, row, [item], candidates.filter(entry => !entry.classes || entry.classes.includes(item.code)));
+      }
     }
   }
   return [...groups.values()].map(({model, modelName, rows}) => ({model, modelName, rows:[...rows.values()]}));
 
-  function addRow(row, candidates, source = row) {
-    const model = row.applicable_model ?? row.model_context;
+  function addRow(model, row, classifications, candidates) {
     const labels = new Set(candidates.map(({vehicle, subVehicle}) =>
       subVehicle === 'Sedan' ? vehicle + ' Sedan' : subVehicle || vehicle));
     const modelName = labels.size === 1 ? labels.values().next().value : '';
     const key = JSON.stringify([model, modelName]);
     if (!groups.has(key)) groups.set(key, {model, modelName, rows:new Map()});
     const rows = groups.get(key).rows;
-    if (rows.has(source)) rows.get(source).classifications.push(...row.classifications);
-    else rows.set(source, row);
+    if (rows.has(row)) rows.get(row).classifications.push(...classifications);
+    else rows.set(row, {...row, classifications});
   }
 }
