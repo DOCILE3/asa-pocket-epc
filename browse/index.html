@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.2.23</title>
+<title>ASA Pocket EPC · v3.2.24</title>
 <link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
@@ -14,7 +14,7 @@
 <body>
 <header>
   <div class="brand"><span class="brand-mark">ASA</span> Pocket EPC
-    <small class="app-version">v3.2.23</small>
+    <small class="app-version">v3.2.24</small>
   </div>
   <div class="header-actions">
     <button id="open-parts-list" class="parts-cart-pill" type="button" data-open-parts-list aria-labelledby="header-parts-label header-parts-count" title="Parts List">
@@ -158,26 +158,23 @@
 </dialog>
 </div>
 <section id="settings-page" aria-labelledby="settings-title" hidden>
-  <button id="close-settings" type="button">‹ Back</button>
   <h1 id="settings-title" tabindex="-1">Settings</h1>
-  <div class="settings-tabs" role="tablist" aria-label="Settings categories">
-    <button id="settings-appearance-tab" type="button" role="tab" aria-controls="settings-appearance" aria-selected="true">Appearance</button>
-    <button id="settings-data-tab" type="button" role="tab" aria-controls="settings-data" aria-selected="false" tabindex="-1">Data pack</button>
-  </div>
-  <section id="settings-appearance" role="tabpanel" aria-labelledby="settings-appearance-tab">
-    <section class="appearance-mode" aria-labelledby="appearance-mode-title">
-      <h2 id="appearance-mode-title">Light or dark</h2>
-      <div class="input-row">
-        <button type="button" data-appearance-mode="dark" aria-pressed="true">Dark</button>
-        <button type="button" data-appearance-mode="light" aria-pressed="false">Light</button>
-        <button type="button" data-appearance-mode="system" aria-pressed="false">System</button>
-      </div>
-    </section>
-  </section>
-  <section id="settings-data" role="tabpanel" aria-labelledby="settings-data-tab" hidden>
-    <section data-data-pack="catalogue">
-      <h2>Main Catalogue</h2>
-      <p id="settings-catalogue-status" class="settings-info" role="status" data-pack-status>Checking storage…</p>
+  <div class="settings-card">
+    <div class="settings-field">
+      <strong>Colour theme</strong>
+      <span class="settings-theme">Daylight</span>
+    </div>
+    <label class="settings-field" for="appearance-mode">
+      Light or dark
+      <select id="appearance-mode">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+        <option value="system">System</option>
+      </select>
+    </label>
+    <details class="settings-row" id="main-pack-settings" data-data-pack="catalogue">
+      <summary><span data-pack-title>Main Catalogue</span><span class="settings-state" role="status" data-pack-state>Checking storage…</span></summary>
+      <p class="settings-info" data-pack-status hidden></p>
       <div class="settings-pack-actions">
         <button type="button" data-pack-import aria-label="Import Data Pack for Main Catalogue">Import Data Pack</button>
         <button type="button" data-pack-remove aria-label="Remove Data Pack for Main Catalogue" disabled>Remove Data Pack</button>
@@ -185,10 +182,10 @@
       <input type="file" aria-label="Choose main catalogue file" hidden>
       <progress aria-label="Main Catalogue import progress" hidden></progress>
       <p class="settings-import-status" role="status" data-pack-progress></p>
-    </section>
-    <section data-data-pack="illustrations">
-      <h2>Illustration Companion</h2>
-      <p id="settings-illustrations-status" class="settings-info" role="status" data-pack-status>Checking storage…</p>
+    </details>
+    <details class="settings-row" data-data-pack="illustrations">
+      <summary><span data-pack-title>Illustration Companion</span><span class="settings-state" role="status" data-pack-state>Checking storage…</span></summary>
+      <p class="settings-info" data-pack-status hidden></p>
       <div class="settings-pack-actions">
         <button type="button" data-pack-import aria-label="Import Data Pack for Illustration Companion">Import Data Pack</button>
         <button type="button" data-pack-remove aria-label="Remove Data Pack for Illustration Companion" disabled>Remove Data Pack</button>
@@ -196,9 +193,9 @@
       <input type="file" aria-label="Choose illustration companion file" hidden>
       <progress aria-label="Illustration Companion import progress" hidden></progress>
       <p class="settings-import-status" role="status" data-pack-progress></p>
-    </section>
-    <section>
-      <h2>Saved vehicles</h2>
+    </details>
+    <details class="settings-row">
+      <summary>Saved vehicle backup</summary>
       <p id="settings-saved-count">Checking saved vehicles…</p>
       <div class="input-row">
         <button id="export-vehicles" type="button" disabled>Export backup</button>
@@ -206,8 +203,8 @@
       </div>
       <input id="vehicle-backup-file" type="file" accept=".json,application/json" aria-label="Choose saved vehicle backup" hidden>
       <p id="vehicle-backup-status" role="status"></p>
-    </section>
-  </section>
+    </details>
+  </div>
 </section>
 <dialog id="parts-list-dialog" aria-labelledby="parts-list-title">
   <div class="parts-list-toolbar">
@@ -236,7 +233,7 @@
 </main>
 <footer>
   <p>Experimental candidate results. Verify fitment before ordering.</p>
-  <nav id="search-tabs" class="search-tabs" role="tablist" aria-label="Search type">
+  <nav id="search-tabs" class="bottom-tabs search-tabs" role="tablist" aria-label="Search type">
     <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">Vehicles</button>
     <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find A Part</button>
     <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic Search</button>

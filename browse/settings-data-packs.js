@@ -12,7 +12,8 @@ export function initDataPackSettings({onChange, onStatus}) {
   let worker, statusRun = 0;
   const packs = new Map([...document.querySelectorAll('[data-data-pack]')].map(section => [
     section.dataset.dataPack, {
-      title:section.querySelector('h2').textContent,
+      title:section.querySelector('[data-pack-title]').textContent,
+      state:section.querySelector('[data-pack-state]'),
       status:section.querySelector('[data-pack-status]'),
       message:section.querySelector('[data-pack-progress]'),
       importButton:section.querySelector('[data-pack-import]'),
@@ -38,7 +39,9 @@ export function initDataPackSettings({onChange, onStatus}) {
       if (run !== statusRun) return;
       for (const {name, status, hasCopy, installed} of statuses) {
         const pack = packs.get(name);
+        pack.state.textContent = installed ? 'Installed' : hasCopy ? 'Needs attention' : 'Not installed';
         pack.status.textContent = status;
+        pack.status.hidden = false;
         if (installed) {
           const {filename, version, size} = sources[name].manifest;
           const label = document.createElement('strong');
@@ -53,7 +56,9 @@ export function initDataPackSettings({onChange, onStatus}) {
     } catch {
       if (run !== statusRun) return;
       for (const pack of packs.values()) {
+        pack.state.textContent = 'Status unavailable';
         pack.status.textContent = 'Could not check storage on this device.';
+        pack.status.hidden = false;
         pack.hasCopy = false;
       }
     }

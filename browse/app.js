@@ -60,6 +60,7 @@ const searchTabs = [...document.querySelectorAll('[data-search-tab]')];
 function selectSearchTab(name, {focus = false} = {}) {
   const selected = searchTabs.find(tab => tab.dataset.searchTab === name);
   if (!selected) return;
+  if (!$('settings-page').hidden) showSettings(false, {fromSearchTab:true});
   const changed = selected.getAttribute('aria-selected') !== 'true';
   const changesCatalogue = name !== 'find-part' && name !== browseOwner;
   if (changesCatalogue) catalogue.reset();
@@ -159,7 +160,6 @@ function renderSavedVehicles() {
   updateSaveButton();
 }
 
-const settingsTabs = [...$('settings-page').querySelectorAll('[role="tab"]')];
 let settingsReturnPosition;
 let needsDataPacks = false;
 const refreshPackStatus = initDataPackSettings({
@@ -184,58 +184,37 @@ function renderHome() {
   const showingSettings = !$('settings-page').hidden;
   const showingSearch = !showingSettings && !needsDataPacks;
   $('search-page').hidden = !showingSearch;
-  $('search-tabs').hidden = !showingSearch;
+  $('search-tabs').hidden = needsDataPacks;
   $('welcome-page').hidden = showingSettings || !needsDataPacks;
 }
 
-function selectSettingsTab(tab) {
-  for (const choice of settingsTabs) {
-    const active = choice === tab;
-    choice.setAttribute('aria-selected', String(active));
-    choice.tabIndex = active ? 0 : -1;
-    $(choice.getAttribute('aria-controls')).hidden = !active;
-  }
-  if (tab.id === 'settings-data-tab') refreshPackStatus();
-}
-
-function showSettings(open, tab) {
+function showSettings(open, {openMainPack = false, fromSearchTab = false} = {}) {
   if (open) settingsReturnPosition = pagePosition();
   $('settings-page').hidden = !open;
   renderHome();
   $('open-settings').setAttribute('aria-expanded', String(open));
   if (open) {
-    selectSettingsTab(tab ?? settingsTabs.find(choice => choice.getAttribute('aria-selected') === 'true'));
+    void refreshPackStatus();
     window.scrollTo({top:0, behavior:'instant'});
-    $('settings-title').focus({preventScroll:true});
+    if (openMainPack) {
+      const pack = $('main-pack-settings');
+      pack.open = true;
+      pack.querySelector('summary').focus();
+    } else {
+      $('settings-title').focus({preventScroll:true});
+    }
   } else {
-    $('open-settings').focus({preventScroll:true});
+    if (!fromSearchTab) $('open-settings').focus({preventScroll:true});
     restorePage(settingsReturnPosition);
   }
 }
 
 $('open-settings').addEventListener('click', () => showSettings($('settings-page').hidden));
-$('close-settings').addEventListener('click', () => showSettings(false));
-$('welcome-data-pack').addEventListener('click', () => showSettings(true, $('settings-data-tab')));
-for (const [index, tab] of settingsTabs.entries()) {
-  tab.addEventListener('click', () => selectSettingsTab(tab));
-  tab.addEventListener('keydown', event => {
-    const target = event.key === 'Home' ? settingsTabs[0] : event.key === 'End' ? settingsTabs.at(-1)
-      : ['ArrowLeft','ArrowRight'].includes(event.key) ? settingsTabs[1-index] : null;
-    if (!target) return;
-    event.preventDefault();
-    selectSettingsTab(target);
-    target.focus();
-  });
-}
+$('welcome-data-pack').addEventListener('click', () => showSettings(true, {openMainPack:true}));
 
-const appearanceButtons = [...$('settings-appearance').querySelectorAll('[data-appearance-mode]')];
-for (const button of appearanceButtons) {
-  button.setAttribute('aria-pressed', String(button.dataset.appearanceMode === document.documentElement.dataset.appearance));
-  button.addEventListener('click', () => {
-    setAppearance(button.dataset.appearanceMode);
-    for (const choice of appearanceButtons) choice.setAttribute('aria-pressed', String(choice === button));
-  });
-}
+const appearanceMode = $('appearance-mode');
+appearanceMode.value = document.documentElement.dataset.appearance;
+appearanceMode.addEventListener('change', () => setAppearance(appearanceMode.value));
 
 $('export-vehicles').addEventListener('click', async () => {
   const status = $('vehicle-backup-status');
