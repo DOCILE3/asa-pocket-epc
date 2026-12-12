@@ -172,7 +172,9 @@ export function createCatalogue(imageDb, history, mainDb) {
       classes ? JSON.stringify(classes) : null, classes ? JSON.stringify(classes) : null, catalogue, catalogue, model);
     const menuKey = ({disc, main, sub}) => JSON.stringify([disc, main, sub]);
     const menu = new Map();
-    const eligible = row => row.eligible && overlapsYear(year, row.start_date, row.end_date);
+    // SQLite returns 0/1. The menu uses false for an excluded subgroup and
+    // undefined when there is no menu record for the diagram.
+    const eligible = row => Boolean(row.eligible) && overlapsYear(year, row.start_date, row.end_date);
     for (const row of records) {
       if (row.kind === 'SGROUP') {
         const key = menuKey(row);
