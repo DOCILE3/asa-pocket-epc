@@ -53,6 +53,7 @@ body:has(#settings-page:not([hidden])) .bottom-tabs button {
 .generic-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-bottom:.75rem; }
 .generic-fields select { display:block; width:100%; min-width:0; margin-top:.25rem; }
 .generic-fields select:disabled { opacity:.65; }
+.generic-sub-vehicle-field:has(select:disabled) { display:none; }
 .generic-shared-note { margin:0 0 .75rem; color:var(--muted); font-size:.9rem; }
 .clear-search { color:var(--muted); background:transparent; border-color:transparent; }
 #generic-status:empty { display:none; }
