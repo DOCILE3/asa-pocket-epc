@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.2.30</title>
+<title>ASA Pocket EPC · v3.2.31</title>
 <link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
@@ -15,7 +15,7 @@
 <body>
 <header>
   <div class="brand"><span class="brand-mark">ASA</span> Pocket EPC
-    <small class="app-version">v3.2.30</small>
+    <small class="app-version">v3.2.31</small>
   </div>
   <div class="header-actions">
     <button id="open-parts-list" class="parts-cart-pill" type="button" data-open-parts-list aria-labelledby="header-parts-label header-parts-count" title="Parts List">
@@ -160,51 +160,54 @@
 </div>
 <section id="settings-page" aria-labelledby="settings-title" hidden>
   <h1 id="settings-title" tabindex="-1">Settings</h1>
-  <div class="settings-card">
-    <div class="settings-field">
-      <strong>Colour theme</strong>
-      <span class="settings-theme">Daylight</span>
+  <div class="settings-groups">
+    <section class="settings-card settings-appearance" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">Appearance</h2>
+      <fieldset id="appearance-mode" aria-labelledby="appearance-heading">
+        <label><input type="radio" name="appearance" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="appearance" value="light"><span>Light</span></label>
+        <label><input type="radio" name="appearance" value="system"><span>System</span></label>
+      </fieldset>
+    </section>
+    <section aria-labelledby="data-packs-heading">
+      <h2 id="data-packs-heading">Data packs</h2>
+      <div class="settings-card">
+        <details class="settings-row" id="main-pack-settings" data-data-pack="catalogue">
+          <summary><span data-pack-title>Main Catalogue</span><span class="settings-state" role="status" data-pack-state>Checking storage…</span></summary>
+          <p class="settings-info" data-pack-status hidden></p>
+          <div class="settings-pack-actions">
+            <button type="button" data-pack-import aria-label="Import Data Pack for Main Catalogue">Import Data Pack</button>
+            <button type="button" data-pack-remove aria-label="Remove Data Pack for Main Catalogue" disabled>Remove Data Pack</button>
+          </div>
+          <input type="file" aria-label="Choose main catalogue file" hidden>
+          <progress aria-label="Main Catalogue import progress" hidden></progress>
+          <p class="settings-import-status" role="status" data-pack-progress></p>
+        </details>
+        <details class="settings-row" data-data-pack="illustrations">
+          <summary><span data-pack-title>Illustration Companion</span><span class="settings-state" role="status" data-pack-state>Checking storage…</span></summary>
+          <p class="settings-info" data-pack-status hidden></p>
+          <div class="settings-pack-actions">
+            <button type="button" data-pack-import aria-label="Import Data Pack for Illustration Companion">Import Data Pack</button>
+            <button type="button" data-pack-remove aria-label="Remove Data Pack for Illustration Companion" disabled>Remove Data Pack</button>
+          </div>
+          <input type="file" aria-label="Choose illustration companion file" hidden>
+          <progress aria-label="Illustration Companion import progress" hidden></progress>
+          <p class="settings-import-status" role="status" data-pack-progress></p>
+        </details>
+      </div>
+    </section>
+    <div class="settings-card">
+      <details class="settings-row">
+        <summary>Saved vehicle backup</summary>
+        <p id="settings-saved-count">Checking saved vehicles…</p>
+        <div class="input-row">
+          <button id="export-vehicles" type="button" disabled>Export backup</button>
+          <button id="restore-vehicles" type="button" disabled>Restore backup</button>
+        </div>
+        <input id="vehicle-backup-file" type="file" accept=".json,application/json" aria-label="Choose saved vehicle backup" hidden>
+        <p id="vehicle-backup-status" role="status"></p>
+      </details>
     </div>
-    <label class="settings-field" for="appearance-mode">
-      Light or dark
-      <select id="appearance-mode">
-        <option value="dark">Dark</option>
-        <option value="light">Light</option>
-        <option value="system">System</option>
-      </select>
-    </label>
-    <details class="settings-row" id="main-pack-settings" data-data-pack="catalogue">
-      <summary><span data-pack-title>Main Catalogue</span><span class="settings-state" role="status" data-pack-state>Checking storage…</span></summary>
-      <p class="settings-info" data-pack-status hidden></p>
-      <div class="settings-pack-actions">
-        <button type="button" data-pack-import aria-label="Import Data Pack for Main Catalogue">Import Data Pack</button>
-        <button type="button" data-pack-remove aria-label="Remove Data Pack for Main Catalogue" disabled>Remove Data Pack</button>
-      </div>
-      <input type="file" aria-label="Choose main catalogue file" hidden>
-      <progress aria-label="Main Catalogue import progress" hidden></progress>
-      <p class="settings-import-status" role="status" data-pack-progress></p>
-    </details>
-    <details class="settings-row" data-data-pack="illustrations">
-      <summary><span data-pack-title>Illustration Companion</span><span class="settings-state" role="status" data-pack-state>Checking storage…</span></summary>
-      <p class="settings-info" data-pack-status hidden></p>
-      <div class="settings-pack-actions">
-        <button type="button" data-pack-import aria-label="Import Data Pack for Illustration Companion">Import Data Pack</button>
-        <button type="button" data-pack-remove aria-label="Remove Data Pack for Illustration Companion" disabled>Remove Data Pack</button>
-      </div>
-      <input type="file" aria-label="Choose illustration companion file" hidden>
-      <progress aria-label="Illustration Companion import progress" hidden></progress>
-      <p class="settings-import-status" role="status" data-pack-progress></p>
-    </details>
-    <details class="settings-row">
-      <summary>Saved vehicle backup</summary>
-      <p id="settings-saved-count">Checking saved vehicles…</p>
-      <div class="input-row">
-        <button id="export-vehicles" type="button" disabled>Export backup</button>
-        <button id="restore-vehicles" type="button" disabled>Restore backup</button>
-      </div>
-      <input id="vehicle-backup-file" type="file" accept=".json,application/json" aria-label="Choose saved vehicle backup" hidden>
-      <p id="vehicle-backup-status" role="status"></p>
-    </details>
   </div>
 </section>
 <dialog id="parts-list-dialog" aria-labelledby="parts-list-title">

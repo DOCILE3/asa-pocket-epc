@@ -213,11 +213,24 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .welcome-page h1,.welcome-page p { margin:0; }
 .welcome-action { min-height:3rem; background:var(--action); border-color:var(--action-border); color:var(--on-action); font-weight:700; margin-top:.35rem; }
 .welcome-note { color:var(--muted); font-size:.9rem; }
-.settings-field { display:grid; gap:.35rem; margin:0 0 .8rem; font-weight:600; }
-.settings-field strong { font-weight:600; }
-.settings-field select, .settings-theme { width:100%; border-radius:var(--panel-radius); }
-.settings-theme { display:flex; align-items:center; min-height:44px; padding:.58rem .75rem; border:1px solid var(--field-border); background:var(--field); }
-.settings-row { border-top:1px solid var(--border); }
+.settings-groups { display:grid; gap:1rem; }
+.settings-groups h2 { margin:0 0 .55rem; font-size:1rem; }
+.settings-card { padding:0 .85rem; }
+.settings-appearance { padding:.85rem; }
+#appearance-mode {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px;
+  min-width:0; margin:0; padding:3px; border:1px solid var(--border);
+  border-radius:var(--radius); background:var(--field);
+}
+#appearance-mode label {
+  position:relative; display:grid; place-items:center; min-height:44px;
+  margin:0; padding:.25rem; border-radius:calc(var(--radius) - 3px);
+  color:var(--muted); font-size:.9rem; font-weight:650;
+}
+#appearance-mode input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+#appearance-mode label:has(:checked) { background:var(--selected); color:var(--text); }
+#appearance-mode label:has(:focus-visible) { outline:2px solid var(--settings-selection); outline-offset:1px; }
+.settings-row + .settings-row { border-top:1px solid var(--border); }
 .settings-row > summary {
   display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; min-height:44px;
   padding:.65rem 0; cursor:pointer; list-style:none;
@@ -233,7 +246,7 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;}
 .settings-card :focus-visible { outline-color:var(--settings-selection); }
 .settings-info { padding:.75rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--field); }
 .settings-pack-filename { display:block; margin-bottom:.2rem; overflow-wrap:anywhere; }
-.settings-pack-actions { display:grid; gap:.5rem; }
+.settings-pack-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 .settings-pack-actions [data-pack-import] { background:var(--action); color:var(--on-action); border-color:var(--action-border); font-weight:700; }
 .settings-card progress { width:100%; margin-top:.75rem; accent-color:var(--action); }
 .settings-import-status:empty { display:none; }
