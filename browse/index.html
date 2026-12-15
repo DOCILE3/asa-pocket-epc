@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASA Pocket EPC · v3.2.27</title>
+<title>ASA Pocket EPC · v3.2.28</title>
 <link rel="stylesheet" href="../theme.css">
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icon.svg">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <script type="module" src="./app.js"></script>
+<script type="module" src="./search-tabs.js"></script>
 </head>
 <body>
 <header>
   <div class="brand"><span class="brand-mark">ASA</span> Pocket EPC
-    <small class="app-version">v3.2.27</small>
+    <small class="app-version">v3.2.28</small>
   </div>
   <div class="header-actions">
     <button id="open-parts-list" class="parts-cart-pill" type="button" data-open-parts-list aria-labelledby="header-parts-label header-parts-count" title="Parts List">
@@ -233,9 +234,18 @@
 </main>
 <footer>
   <nav id="search-tabs" class="bottom-tabs search-tabs" role="tablist" aria-label="Search type">
-    <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">Vehicles</button>
-    <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">Find A Part</button>
-    <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">Generic Search</button>
+    <button id="tab-vehicles" class="search-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-vehicles" tabindex="0" data-search-tab="vehicles">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 17-1 2m15-2 1 2M5 11l1.7-4.5A2 2 0 0 1 8.6 5h6.8a2 2 0 0 1 1.9 1.5L19 11M4 17h16a1 1 0 0 0 1-1v-3a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3a1 1 0 0 0 1 1Zm3-3h2m6 0h2"/></svg>
+      <span>Vehicles</span>
+    </button>
+    <button id="tab-find-part" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-find-part" tabindex="-1" data-search-tab="find-part">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <span>Find A Part</span>
+    </button>
+    <button id="tab-generic" class="search-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-generic" tabindex="-1" data-search-tab="generic">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>
+      <span>Generic Search</span>
+    </button>
   </nav>
 </footer>
 </body>
