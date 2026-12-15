@@ -606,15 +606,15 @@ function setGenericChoices(field, choices) {
 
 function updateGenericFilters(changed) {
   const vehicleName = $('generic-vehicle').value;
-  const siblings = genericMatches({vehicleName,includeShared:true});
   if (changed === 'vehicle') {
-    setGenericChoices('sub-vehicle', [...new Set(siblings.map(row => row.subVehicle).filter(Boolean))].sort());
+    setGenericChoices('year', availableYears(genericMatches({vehicleName,includeShared:true})));
   }
+  const year = $('generic-year').value;
+  const siblings = genericMatches({vehicleName,year,includeShared:true});
+  setGenericChoices('sub-vehicle', [...new Set(siblings.map(row => row.subVehicle).filter(Boolean))].sort());
   const {subVehicle} = genericSelection();
   $('generic-shared-note').hidden = Boolean(subVehicle) || !siblings.some(row => row.shared);
-  const entries = genericMatches({vehicleName,subVehicle});
-  if (changed !== 'year') setGenericChoices('year', availableYears(entries));
-  const models = genericMatches({vehicleName,subVehicle,year:$('generic-year').value});
+  const models = genericMatches({vehicleName,subVehicle,year});
   setGenericChoices('model', [...new Set(models.map(row => row.model))].sort());
   refreshGenericSearch();
 }
