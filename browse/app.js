@@ -212,9 +212,12 @@ function showSettings(open, {openMainPack = false, fromSearchTab = false} = {}) 
 $('open-settings').addEventListener('click', () => showSettings($('settings-page').hidden));
 $('welcome-data-pack').addEventListener('click', () => showSettings(true, {openMainPack:true}));
 
-const appearanceMode = $('appearance-mode');
-appearanceMode.value = document.documentElement.dataset.appearance;
-appearanceMode.addEventListener('change', () => setAppearance(appearanceMode.value));
+for (const choice of $('appearance-mode').querySelectorAll('input')) {
+  choice.checked = choice.value === document.documentElement.dataset.appearance;
+  choice.addEventListener('change', () => {
+    if (choice.checked) setAppearance(choice.value);
+  });
+}
 
 $('export-vehicles').addEventListener('click', async () => {
   const status = $('vehicle-backup-status');
