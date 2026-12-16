@@ -818,61 +818,48 @@ findPartForm.addEventListener('reset', event => {
   resetPartSearch();
 });
 
-async function loadPartSpecs(query, run, after = '', moreButton) {
+async function loadPartSpecs(query, run) {
+  const {groups} = await get('/api/find-part-spec', {query});
+  if (run !== partSearchRun) return;
   const section = $('find-part-results');
   const status = $('find-part-status');
-  if (moreButton) moreButton.disabled = true;
-  status.textContent = after ? 'Loading more specs…' : 'Searching…';
-  try {
-    const {groups, nextCursor} = await get('/api/find-part-spec', {query, after});
-    if (run !== partSearchRun) return;
-    moreButton?.remove();
-    if (!after) {
-      const hasExactMatch = section.childElementCount > 0;
-      if (!groups.length) {
-        status.textContent = hasExactMatch ? '' : 'No matching part number or spec for ' + query + '.';
-        return;
-      }
-      if (hasExactMatch) {
-        const heading = node('h2', 'Matching Part Specs');
-        heading.className = 'part-spec-heading';
-        section.append(heading);
-      }
-    }
-    let firstNewSummary;
-    for (const {spec, parts} of groups) {
-      const group = node('details', '');
-      group.className = 'part-spec-group';
-      const summary = node('summary', '');
-      summary.append(node('strong', spec), node('span', parts.length + (parts.length === 1 ? ' part' : ' parts')));
-      group.append(summary);
-      firstNewSummary ??= summary;
+  const hasExactMatch = section.childElementCount > 0;
+  if (!groups.length) {
+    status.textContent = hasExactMatch ? '' : 'No matching part number or spec for ' + query + '.';
+    return;
+  }
+  const results = document.createDocumentFragment();
+  if (hasExactMatch) {
+    const heading = node('h2', 'Matching Part Specs');
+    heading.className = 'part-spec-heading';
+    results.append(heading);
+  }
+  let partCount = 0;
+  for (const {spec, parts} of groups) {
+    const group = node('details', '');
+    group.className = 'part-spec-group';
+    const summary = node('summary', '');
+    summary.append(node('strong', spec), node('span', parts.length + (parts.length === 1 ? ' part' : ' parts')));
+    group.append(summary);
+    group.addEventListener('toggle', function showParts() {
+      if (!group.open) return;
+      group.removeEventListener('toggle', showParts);
+      const partRows = document.createDocumentFragment();
       for (const {partNumber, partName} of parts) {
         const part = node('article', '');
         part.className = 'part-spec-result';
         part.append(node('h2', partNumber), node('p', partName || 'Name unavailable'));
         if (/^[A-Z0-9]{1,17}$/.test(partNumber)) part.append(createApplicableModels({partNumber}));
-        group.append(part);
+        partRows.append(part);
       }
-      section.append(group);
-    }
-    const specCount = section.querySelectorAll('.part-spec-group').length;
-    const partCount = section.querySelectorAll('.part-spec-result').length;
-    status.textContent = specCount + (specCount === 1 ? ' spec' : ' specs') + ' · '
-      + partCount + (partCount === 1 ? ' part number shown.' : ' part numbers shown.');
-    if (nextCursor) {
-      const more = node('button', 'Show more specs');
-      more.type = 'button';
-      more.className = 'part-spec-more';
-      more.addEventListener('click', () => loadPartSpecs(query, run, nextCursor, more));
-      section.append(more);
-    }
-    if (moreButton) firstNewSummary?.focus();
-  } catch (error) {
-    if (run !== partSearchRun) return;
-    status.textContent = error.message;
-    if (moreButton) moreButton.disabled = false;
+      group.append(partRows);
+    });
+    results.append(group);
+    partCount += parts.length;
   }
+  section.append(results);
+  status.textContent = groups.length + (groups.length === 1 ? ' spec' : ' specs') + ' · '
+    + partCount + (partCount === 1 ? ' part number found.' : ' part numbers found.');
 }
 
 findPartForm.addEventListener('submit', async event => {
