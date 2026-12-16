@@ -736,7 +736,7 @@ function showGenericResults({position = false} = {}) {
 let partSearchRun = 0;
 const findPartForm = $('find-part-form');
 const findPartInput = $('find-part-number');
-function renderPartSearch(result, run) {
+function renderPartSearch(result, run, openModels) {
   const section = $('find-part-results');
   const models = new Set(result.partApplications.map(row => row.model_context).filter(Boolean));
   const truncated = result.partApplicationsTruncated;
@@ -755,6 +755,17 @@ function renderPartSearch(result, run) {
   const identity = node('div', '');
   identity.className = 'part-summary-identity';
   identity.append(node('p', 'Part number: ' + result.partNumber));
+  if (result.replacement && result.replacement !== result.partNumber) {
+    const replacement = node('button', 'Superseded by: ');
+    replacement.type = 'button';
+    replacement.className = 'part-replacement';
+    replacement.append(node('span', result.replacement));
+    replacement.addEventListener('click', () => {
+      findPartInput.value = result.replacement;
+      searchPart({openModels:true});
+    });
+    identity.append(replacement);
+  }
   const pncLabel = pncs.size > 1 ? 'PNCs: ' : 'PNC: ';
   const pncValues = [...pncs];
   identity.append(node('p', pncLabel + (pncValues.length ? pncValues.join(', ') + (truncated ? '…' : '') : '—')));
@@ -777,17 +788,20 @@ function renderPartSearch(result, run) {
     if (!value) continue;
     extraContent.append(node('p', label + ': ' + value));
   }
-  if (result.replacement) extraContent.append(node('p', 'Stored replacement reference: ' + result.replacement));
-  if (result.replacementTrace?.path?.length > 1) {
-    extraContent.append(node('p', 'Recorded replacement path: ' + result.replacementTrace.path.join(' → ') + ' (' + result.replacementTrace.status.replaceAll('_', ' ') + ')'));
-  }
   if (result.relatedParts.length) {
     extraContent.append(node('h2', 'Related part records'));
     const list = document.createElement('ul');
     for (const item of result.relatedParts) list.append(node('li', (item.part_number ?? 'Unknown number') + ' · ' + item.relation));
     extraContent.append(list);
   }
-  section.append(createApplicableModels({result, extraContent}));
+  const applications = createApplicableModels({result, extraContent});
+  applications.open = openModels;
+  section.append(applications);
+  if (openModels) {
+    summary.tabIndex = -1;
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'nearest'});
+  }
   if (!result.partApplications.length) return;
   const isCurrent = () => run === partSearchRun && thumbnail.isConnected;
   get('/api/part-thumbnail', {partNumber:result.partNumber}).then(async asset => {
@@ -862,8 +876,12 @@ async function loadPartSpecs(query, run) {
     + partCount + (partCount === 1 ? ' part number found.' : ' part numbers found.');
 }
 
-findPartForm.addEventListener('submit', async event => {
+findPartForm.addEventListener('submit', event => {
   event.preventDefault();
+  searchPart();
+});
+
+async function searchPart({openModels = false} = {}) {
   const run = ++partSearchRun;
   const query = findPartInput.value.trim();
   const status = $('find-part-status');
@@ -877,10 +895,14 @@ findPartForm.addEventListener('submit', async event => {
     if (/^[A-Z0-9]{1,17}$/i.test(query)) {
       const result = await get('/api/find-part', {partNumber:query});
       if (run !== partSearchRun) return;
-      if (result.found) renderPartSearch(result, run);
+      if (result.found) renderPartSearch(result, run, openModels);
+      if (openModels) {
+        status.textContent = result.found ? '' : 'Replacement part ' + query + ' was not found in this catalogue.';
+        return;
+      }
     }
     await loadPartSpecs(query, run);
   } catch (error) {
     if (run === partSearchRun) status.textContent = error.message;
   }
-});
+}
