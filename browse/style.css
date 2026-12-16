@@ -117,7 +117,6 @@ button[aria-pressed="true"] { border-color:var(--accent); }
   border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg);
 }
 .part-spec-result > .part-applicable-details[open] > summary::after { transform:rotate(225deg); }
-.part-spec-more { margin-top:1rem; }
 .part-applicable-details { margin:1rem 0; border:1px solid var(--border); border-radius:var(--panel-radius); background:var(--surface); }
 .part-applicable-details > summary { display:flex; justify-content:space-between; gap:1rem; padding:.85rem 1rem; cursor:pointer; font-weight:700; }
 .part-applicable-details > summary span { color:var(--muted); font-size:.9em; font-weight:500; }

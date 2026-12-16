@@ -172,31 +172,21 @@ async function dataPackStatus(root,spec) {
 function findPartsBySpec(db, params) {
   const query = String(params?.query ?? '').trim();
   if (!query || query.length > 80) throw Error('Enter up to 80 characters of a part spec.');
-  const after = String(params?.after ?? '');
-  const pageSize = 8;
   const matches = db.exec({
-    sql: `WITH matching_parts AS MATERIALIZED (
-        SELECT TRIM(spec.text) AS spec, pm.part_number AS partNumber,
-          json_extract(pm.physical_json,'$.representative_name') AS nameId
-        FROM part_master pm
-        JOIN description spec ON spec.language='GB' AND spec.id=json_extract(pm.physical_json,'$.part_spec')
-        WHERE TRIM(spec.text)>? AND INSTR(UPPER(spec.text), UPPER(?))>0
-      ), page_specs AS (
-        SELECT DISTINCT spec FROM matching_parts ORDER BY spec LIMIT ?
-      )
-      SELECT p.spec, p.partNumber, TRIM(name.text) AS partName
-      FROM page_specs JOIN matching_parts p USING(spec)
-      LEFT JOIN description name ON name.language='GB' AND name.id=p.nameId
-      ORDER BY p.spec, p.partNumber`,
-    bind:[after, query, pageSize + 1], rowMode:'object', returnValue:'resultRows',
+    sql: `SELECT TRIM(spec.text) AS spec, pm.part_number AS partNumber, TRIM(name.text) AS partName
+      FROM part_master pm
+      JOIN description spec ON spec.language='GB' AND spec.id=json_extract(pm.physical_json,'$.part_spec')
+      LEFT JOIN description name ON name.language='GB' AND name.id=json_extract(pm.physical_json,'$.representative_name')
+      WHERE INSTR(UPPER(spec.text), UPPER(?))>0
+      ORDER BY TRIM(spec.text), pm.part_number`,
+    bind:[query], rowMode:'object', returnValue:'resultRows',
   });
   const groups = new Map();
   for (const {spec, partNumber, partName} of matches) {
     if (!groups.has(spec)) groups.set(spec, {spec, parts:[]});
     groups.get(spec).parts.push({partNumber, partName});
   }
-  const page = [...groups.values()].slice(0, pageSize);
-  return {groups:page, nextCursor:groups.size > pageSize ? page.at(-1).spec : null};
+  return {groups:[...groups.values()]};
 }
 
 async function dispatch(request){
