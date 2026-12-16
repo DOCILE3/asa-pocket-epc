@@ -840,34 +840,42 @@ async function loadPartSpecs(query, run, after = '', moreButton) {
   if (moreButton) moreButton.disabled = true;
   status.textContent = 'Searching part specs…';
   try {
-    const {parts, nextCursor} = await get('/api/find-part-spec', {query, after});
+    const {groups, nextCursor} = await get('/api/find-part-spec', {query, after});
     if (run !== partSearchRun) return;
     moreButton?.remove();
-    if (!parts.length && !after) {
+    if (!groups.length && !after) {
       status.textContent = 'No part specs match ' + query + '.';
       return;
     }
-    for (const {partNumber, partName, spec} of parts) {
-      const article = node('article', '');
-      article.className = 'part-spec-result';
-      article.append(node('h2', partNumber), node('p', partName || 'Name unavailable'), node('p', 'Part spec: ' + spec));
-      if (/^[A-Z0-9]{1,17}$/.test(partNumber)) article.append(createApplicableModels({partNumber}));
-      section.append(article);
+    let firstNewSummary;
+    for (const {spec, parts} of groups) {
+      const group = node('details', '');
+      group.className = 'part-spec-group';
+      const summary = node('summary', '');
+      summary.append(node('strong', spec), node('span', parts.length + (parts.length === 1 ? ' part' : ' parts')));
+      group.append(summary);
+      firstNewSummary ??= summary;
+      for (const {partNumber, partName} of parts) {
+        const part = node('article', '');
+        part.className = 'part-spec-result';
+        part.append(node('h2', partNumber), node('p', partName || 'Name unavailable'));
+        if (/^[A-Z0-9]{1,17}$/.test(partNumber)) part.append(createApplicableModels({partNumber}));
+        group.append(part);
+      }
+      section.append(group);
     }
-    const count = section.querySelectorAll('.part-spec-result').length;
-    status.textContent = count + (count === 1 ? ' matching part shown.' : ' matching parts shown.');
+    const specCount = section.querySelectorAll('.part-spec-group').length;
+    const partCount = section.querySelectorAll('.part-spec-result').length;
+    status.textContent = specCount + (specCount === 1 ? ' spec' : ' specs') + ' · '
+      + partCount + (partCount === 1 ? ' part number shown.' : ' part numbers shown.');
     if (nextCursor) {
-      const more = node('button', 'Load more');
+      const more = node('button', 'Show more specs');
       more.type = 'button';
       more.className = 'part-spec-more';
       more.addEventListener('click', () => loadPartSpecs(query, run, nextCursor, more));
       section.append(more);
     }
-    if (moreButton && parts.length) {
-      const firstNewResult = section.querySelectorAll('.part-spec-result h2')[count - parts.length];
-      firstNewResult.tabIndex = -1;
-      firstNewResult.focus();
-    }
+    if (moreButton) firstNewSummary?.focus();
   } catch (error) {
     if (run !== partSearchRun) return;
     status.textContent = error.message;
