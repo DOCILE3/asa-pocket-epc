@@ -265,13 +265,19 @@ async function dispatch(request){
         });
         const evidence=lookupReplacement('stored-catalogue',partNumber);
         const primary=evidence.records[partNumber];
+        const replacement=evidence.pbook_immediate;
+        const target=evidence.records[replacement];
+        // Match Find A Part's exact lookup, including catalogue-only records.
+        const replacementUnavailable=!!replacement && !target?.pbook && !target?.rep &&
+          !mainDb.exec({sql:'SELECT 1 FROM catalogue_record WHERE part_number=? LIMIT 1',
+            bind:[replacement],rowMode:'object',returnValue:'resultRows'}).length;
         const rep=primary?.rep?.physical;
         return {
           partNumber,
           found:partRows.length>0||evidence.status!=='not_found',
           partApplications:applications,
           partDetails:primary?.pbook?.descriptions??null,
-          replacement:evidence.pbook_immediate,
+          replacement,replacementUnavailable,
           replacementTrace:evidence.pbook_trace,
           relatedParts:[...(rep?.next??[]).map(item=>({...item,relation:'recorded next reference'})),
             ...(rep?.previous??[]).map(item=>({...item,relation:'recorded previous reference'}))],

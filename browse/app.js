@@ -773,7 +773,10 @@ function renderPartSearch(result, run, openModels, navigating) {
   const identity = node('div', '');
   identity.className = 'part-summary-identity';
   identity.append(node('p', 'Part number: ' + result.partNumber));
-  if (result.replacement && result.replacement !== result.partNumber &&
+  if (result.replacementUnavailable) {
+    identity.append(node('p', 'Superseded by: ' + result.replacement),
+      node('small', 'Part details unavailable in this catalogue'));
+  } else if (result.replacement && result.replacement !== result.partNumber &&
       !partHistory.some(previous => previous.partNumber === result.replacement)) {
     const replacement = node('button', 'Superseded by: ');
     replacement.type = 'button';
