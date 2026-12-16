@@ -151,6 +151,9 @@ button[aria-pressed="true"] { border-color:var(--accent); }
 .part-classification > summary::-webkit-details-marker { display:none; }
 .part-classification-name { position:absolute; z-index:5; top:calc(100% + .4rem); left:0; width:max-content; max-width:min(16rem,75vw); padding:.6rem .75rem; border:1px solid var(--border); border-radius:.6rem; background:var(--surface); box-shadow:0 .5rem 1.25rem #0005; font-size:.875rem; line-height:1.35; }
 .part-classification-name strong { display:block; margin-bottom:.2rem; }
+.part-option-code { width:max-content; }
+.part-entry-option .part-option-code > summary { color:var(--accent); font-size:inherit; }
+.part-option-code > .part-classification-name { left:auto; right:0; white-space:normal; overflow-wrap:anywhere; }
 .part-entry-date,.part-entry-option { font-size:.82em; white-space:nowrap; }
 .part-entry-option small { display:block; color:var(--muted); font-size:.9em; }
 @media(max-width:520px){ .part-summary{grid-template-columns:minmax(0,1fr);}.part-summary-preview{width:min(100%,18rem);margin-inline:auto;} }
