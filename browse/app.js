@@ -735,18 +735,11 @@ function showGenericResults({position = false} = {}) {
 
 let partSearchRun = 0;
 const findPartForm = $('find-part-form');
-const findPartMode = $('find-part-mode');
 const findPartInput = $('find-part-number');
 function renderPartSearch(result, run) {
   const section = $('find-part-results');
-  section.replaceChildren();
-  if (!result.found) {
-    $('find-part-status').textContent = 'No exact part number match for ' + result.partNumber + '.';
-    return;
-  }
   const models = new Set(result.partApplications.map(row => row.model_context).filter(Boolean));
   const truncated = result.partApplicationsTruncated;
-  $('find-part-status').textContent = '';
   const representative = result.partApplications[0] ?? {};
   const partName = representative.pnc_description || result.partDetails?.part_spec?.text || 'Name unavailable';
   const quantities = new Set(result.partApplications.map(row => row.quantity));
@@ -820,15 +813,6 @@ function resetPartSearch() {
   findPartInput.value = '';
 }
 
-findPartMode.addEventListener('change', () => {
-  const spec = findPartMode.value === 'spec';
-  findPartForm.dataset.mode = findPartMode.value;
-  $('find-part-label').textContent = spec ? 'Part Spec' : 'Part Number';
-  findPartInput.placeholder = spec ? 'e.g. W5M33' : 'e.g. MR166160';
-  findPartInput.maxLength = spec ? 80 : 17;
-  resetPartSearch();
-});
-
 findPartForm.addEventListener('reset', event => {
   event.preventDefault();
   resetPartSearch();
@@ -838,14 +822,22 @@ async function loadPartSpecs(query, run, after = '', moreButton) {
   const section = $('find-part-results');
   const status = $('find-part-status');
   if (moreButton) moreButton.disabled = true;
-  status.textContent = 'Searching part specs…';
+  status.textContent = after ? 'Loading more specs…' : 'Searching…';
   try {
     const {groups, nextCursor} = await get('/api/find-part-spec', {query, after});
     if (run !== partSearchRun) return;
     moreButton?.remove();
-    if (!groups.length && !after) {
-      status.textContent = 'No part specs match ' + query + '.';
-      return;
+    if (!after) {
+      const hasExactMatch = section.childElementCount > 0;
+      if (!groups.length) {
+        status.textContent = hasExactMatch ? '' : 'No matching part number or spec for ' + query + '.';
+        return;
+      }
+      if (hasExactMatch) {
+        const heading = node('h2', 'Matching Part Specs');
+        heading.className = 'part-spec-heading';
+        section.append(heading);
+      }
     }
     let firstNewSummary;
     for (const {spec, parts} of groups) {
@@ -887,16 +879,21 @@ findPartForm.addEventListener('submit', async event => {
   event.preventDefault();
   const run = ++partSearchRun;
   const query = findPartInput.value.trim();
+  const status = $('find-part-status');
   clearPartSearchResults();
-  if (findPartMode.value === 'spec') {
-    await loadPartSpecs(query, run);
+  if (!query) {
+    status.textContent = 'Enter a part number or spec.';
     return;
   }
-  $('find-part-status').textContent = 'Searching by part number…';
+  status.textContent = 'Searching…';
   try {
-    const result = await get('/api/find-part', {partNumber:query});
-    if (run === partSearchRun) renderPartSearch(result, run);
+    if (/^[A-Z0-9]{1,17}$/i.test(query)) {
+      const result = await get('/api/find-part', {partNumber:query});
+      if (run !== partSearchRun) return;
+      if (result.found) renderPartSearch(result, run);
+    }
+    await loadPartSpecs(query, run);
   } catch (error) {
-    if (run === partSearchRun) $('find-part-status').textContent = error.message;
+    if (run === partSearchRun) status.textContent = error.message;
   }
 });
