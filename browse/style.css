@@ -26,6 +26,8 @@ label { display:block; margin:0 0 .35rem; font-weight:600; }
 input,select,button,textarea { min-height:44px; font:inherit; color:inherit; padding:.58rem .75rem; border-radius:var(--radius); border:1px solid var(--field-border); background:var(--field); }
 input { width:min(22rem,100%); }
 :is(#chassis,#find-part-number) { width:100%; text-transform:uppercase; }
+#find-part-form[data-mode="spec"] #find-part-number { text-transform:none; }
+#find-part-mode { width:100%; margin-bottom:.75rem; }
 input::placeholder { color:var(--muted); opacity:1; }
 .input-row { display:flex; flex-wrap:wrap; gap:.5rem; }
 .saved-vehicles { margin:0 0 1rem; }
@@ -86,6 +88,10 @@ button[aria-pressed="true"] { border-color:var(--accent); }
 .part-summary-thumbnail { display:block; width:100%; height:100%; object-fit:contain; }
 .part-summary-identity p { margin:.35rem 0; overflow-wrap:anywhere; }
 .part-summary-identity p:first-child { font-weight:700; }
+.part-spec-result { padding:.85rem 0; border-bottom:1px solid var(--border); }
+.part-spec-result h2, .part-spec-result p { margin:0 0 .3rem; overflow-wrap:anywhere; }
+.part-spec-result .part-applicable-details { margin:.6rem 0 0; }
+.part-spec-more { margin-top:1rem; }
 .part-applicable-details { margin:1rem 0; border:1px solid var(--border); border-radius:var(--panel-radius); background:var(--surface); }
 .part-applicable-details > summary { display:flex; justify-content:space-between; gap:1rem; padding:.85rem 1rem; cursor:pointer; font-weight:700; }
 .part-applicable-details > summary span { color:var(--muted); font-size:.9em; font-weight:500; }
