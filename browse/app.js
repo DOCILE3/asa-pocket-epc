@@ -734,6 +734,9 @@ function showGenericResults({position = false} = {}) {
 }
 
 let partSearchRun = 0;
+const findPartForm = $('find-part-form');
+const findPartMode = $('find-part-mode');
+const findPartInput = $('find-part-number');
 function renderPartSearch(result, run) {
   const section = $('find-part-results');
   section.replaceChildren();
@@ -810,20 +813,80 @@ function clearPartSearchResults() {
   results.replaceChildren();
 }
 
-$('find-part-form').addEventListener('reset', () => {
+function resetPartSearch() {
   partSearchRun++;
   $('find-part-status').textContent = '';
   clearPartSearchResults();
+  findPartInput.value = '';
+}
+
+findPartMode.addEventListener('change', () => {
+  const spec = findPartMode.value === 'spec';
+  findPartForm.dataset.mode = findPartMode.value;
+  $('find-part-label').textContent = spec ? 'Part Spec' : 'Part Number';
+  findPartInput.placeholder = spec ? 'e.g. W5M33' : 'e.g. MR166160';
+  findPartInput.maxLength = spec ? 80 : 17;
+  resetPartSearch();
 });
 
-$('find-part-form').addEventListener('submit', async event => {
+findPartForm.addEventListener('reset', event => {
+  event.preventDefault();
+  resetPartSearch();
+});
+
+async function loadPartSpecs(query, run, after = '', moreButton) {
+  const section = $('find-part-results');
+  const status = $('find-part-status');
+  if (moreButton) moreButton.disabled = true;
+  status.textContent = 'Searching part specs…';
+  try {
+    const {parts, nextCursor} = await get('/api/find-part-spec', {query, after});
+    if (run !== partSearchRun) return;
+    moreButton?.remove();
+    if (!parts.length && !after) {
+      status.textContent = 'No part specs match ' + query + '.';
+      return;
+    }
+    for (const {partNumber, partName, spec} of parts) {
+      const article = node('article', '');
+      article.className = 'part-spec-result';
+      article.append(node('h2', partNumber), node('p', partName || 'Name unavailable'), node('p', 'Part spec: ' + spec));
+      if (/^[A-Z0-9]{1,17}$/.test(partNumber)) article.append(createApplicableModels({partNumber}));
+      section.append(article);
+    }
+    const count = section.querySelectorAll('.part-spec-result').length;
+    status.textContent = count + (count === 1 ? ' matching part shown.' : ' matching parts shown.');
+    if (nextCursor) {
+      const more = node('button', 'Load more');
+      more.type = 'button';
+      more.className = 'part-spec-more';
+      more.addEventListener('click', () => loadPartSpecs(query, run, nextCursor, more));
+      section.append(more);
+    }
+    if (moreButton && parts.length) {
+      const firstNewResult = section.querySelectorAll('.part-spec-result h2')[count - parts.length];
+      firstNewResult.tabIndex = -1;
+      firstNewResult.focus();
+    }
+  } catch (error) {
+    if (run !== partSearchRun) return;
+    status.textContent = error.message;
+    if (moreButton) moreButton.disabled = false;
+  }
+}
+
+findPartForm.addEventListener('submit', async event => {
   event.preventDefault();
   const run = ++partSearchRun;
-  const partNumber = $('find-part-number').value.trim();
-  $('find-part-status').textContent = 'Searching by part number…';
+  const query = findPartInput.value.trim();
   clearPartSearchResults();
+  if (findPartMode.value === 'spec') {
+    await loadPartSpecs(query, run);
+    return;
+  }
+  $('find-part-status').textContent = 'Searching by part number…';
   try {
-    const result = await get('/api/find-part', {partNumber});
+    const result = await get('/api/find-part', {partNumber:query});
     if (run === partSearchRun) renderPartSearch(result, run);
   } catch (error) {
     if (run === partSearchRun) $('find-part-status').textContent = error.message;

@@ -169,6 +169,24 @@ async function dataPackStatus(root,spec) {
   }
 }
 
+function findPartsBySpec(db, params) {
+  const query = String(params?.query ?? '').trim();
+  if (!query || query.length > 80) throw Error('Enter up to 80 characters of a part spec.');
+  const after = String(params?.after ?? '');
+  const pageSize = 40;
+  const matches = db.exec({
+    sql: `SELECT pm.part_number AS partNumber, TRIM(spec.text) AS spec, TRIM(name.text) AS partName
+      FROM part_master pm
+      JOIN description spec ON spec.language='GB' AND spec.id=json_extract(pm.physical_json,'$.part_spec')
+      LEFT JOIN description name ON name.language='GB' AND name.id=json_extract(pm.physical_json,'$.representative_name')
+      WHERE pm.part_number>? AND INSTR(UPPER(spec.text), UPPER(?))>0
+      ORDER BY pm.part_number LIMIT ?`,
+    bind:[after, query, pageSize + 1], rowMode:'object', returnValue:'resultRows',
+  });
+  const parts = matches.slice(0, pageSize);
+  return {parts, nextCursor:matches.length > pageSize ? parts.at(-1).partNumber : null};
+}
+
 async function dispatch(request){
   if(!navigator.storage?.getDirectory || !navigator.locks?.request)throw Error('Required browser storage APIs are unavailable.');
   const [main,companion]=specs;
@@ -179,10 +197,11 @@ async function dispatch(request){
     }))));
   }
   // Importers take the same named locks. Always acquire them in this order.
-  if(request.path==='/api/find-part')return navigator.locks.request(main.dir,async()=>{
+  if(['/api/find-part','/api/find-part-spec'].includes(request.path))return navigator.locks.request(main.dir,async()=>{
     const root=await navigator.storage.getDirectory();
     sqlite??=await init();
     return withReader(root,main,async mainDb=>{
+      if (request.path === '/api/find-part-spec') return findPartsBySpec(mainDb, request.params);
       useDatabase(mainDb);
       try {
         const partNumber=String(request.params?.partNumber??'').trim().toUpperCase();
