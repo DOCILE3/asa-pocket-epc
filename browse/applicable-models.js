@@ -4,6 +4,40 @@ import {vehicleEntries} from './vehicle-name-filters.mjs';
 const node = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
 let nextModelGroup = 0;
 
+document.addEventListener('click', event => {
+  for (const popup of document.querySelectorAll('.part-option-code[open]')) {
+    if (!popup.contains(event.target)) popup.open = false;
+  }
+});
+
+function createCodePopup(card, code, name, isOption = false) {
+  const popup = node('details', '');
+  popup.className = isOption ? 'part-classification part-option-code' : 'part-classification';
+  const summary = node('summary', code);
+  popup.append(summary);
+  popup.addEventListener('toggle', () => {
+    if (!popup.open) return;
+    const popupScope = card.closest('dialog') ?? card;
+    for (const other of popupScope.querySelectorAll('.part-classification[open]')) {
+      if (other !== popup) other.open = false;
+    }
+  });
+  if (name) {
+    const label = node('span', '');
+    label.className = 'part-classification-name';
+    label.append(node('strong', code), document.createTextNode(name));
+    popup.append(label);
+  }
+  if (isOption) popup.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !popup.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    popup.open = false;
+    summary.focus();
+  });
+  return popup;
+}
+
 export function createApplicableModels({result, partNumber, currentModel, extraContent}) {
   const card = node('details', '');
   card.className = 'part-applicable-details';
@@ -83,30 +117,17 @@ function renderApplications(card, detailSection, count, result, currentModel) {
       if (!values.length) classifications.append(node('span', 'Any'));
       for (const item of values) {
         if (!item?.code) continue;
-        const classification = node('details', '');
-        classification.className = 'part-classification';
-        classification.append(node('summary', item.code));
-        classification.addEventListener('toggle', () => {
-          if (!classification.open) return;
-          const popupScope = card.closest('dialog') ?? card;
-          for (const popup of popupScope.querySelectorAll('.part-classification[open]')) {
-            if (popup !== classification) popup.open = false;
-          }
-        });
-        if (item.name) {
-          const name = node('span', '');
-          name.className = 'part-classification-name';
-          name.append(node('strong', item.code), document.createTextNode(item.name));
-          classification.append(name);
-        }
-        classifications.append(classification);
+        classifications.append(createCodePopup(card, item.code, item.name));
       }
       const date = node('span', row.start_date || row.end_date
         ? [row.start_date, row.end_date].filter(Boolean).join('–')
         : 'Dates not listed');
       date.className = 'part-entry-date';
-      const option = node('span', row.opc || '');
+      const option = node('div', '');
       option.className = 'part-entry-option';
+      if (row.opc) option.append(row.option_name
+        ? createCodePopup(card, row.opc, row.option_name, true)
+        : node('span', row.opc));
       if (row.quantity) option.append(node('small', 'Qty ' + row.quantity));
       entry.append(classifications, date, option);
       entries.append(entry);

@@ -240,6 +240,15 @@ async function dispatch(request){
             labelsByScope.get(key).set(label.code,label.text?.trim()??'');
           }
         }
+        const optionCodes=[...new Set(partRows.slice(0,500).map(row=>row.opc).filter(Boolean))];
+        const optionNames=new Map();
+        if(optionCodes.length){
+          const labels=mainDb.exec({sql:`SELECT o.code, d.text FROM oinfo o
+            JOIN description d ON d.language='GB' AND d.id=o.description_id
+            WHERE o.code IN (SELECT value FROM json_each(?))`,
+            bind:[JSON.stringify(optionCodes)],rowMode:'object',returnValue:'resultRows'});
+          for(const label of labels) optionNames.set(label.code,label.text?.trim());
+        }
         const applications=partRows.map(row=>{
           const {source_offset, ...application}=row;
           const model = applicableModel(row);
@@ -250,7 +259,7 @@ async function dispatch(request){
           let codes=[];
           try { codes=JSON.parse(row.classifications_json??'[]')??[]; } catch {}
           const names=labelsByScope.get(key)??new Map();
-          return {...application,applicable_model:model,
+          return {...application,applicable_model:model,option_name:optionNames.get(row.opc),
             shared_applicable_models:gasketException ? gasket.models : sharedModels.get(row),
             classifications:codes.map(code=>({code,name:names.get(code)??''}))};
         });
