@@ -736,7 +736,26 @@ function showGenericResults({position = false} = {}) {
 let partSearchRun = 0;
 const findPartForm = $('find-part-form');
 const findPartInput = $('find-part-number');
-function renderPartSearch(result, run, openModels) {
+const partHistory = [];
+const previousPart = node('button', '');
+previousPart.type = 'button';
+previousPart.hidden = true;
+$('find-part-status').before(previousPart);
+
+function updatePreviousPart() {
+  const previous = partHistory.at(-1);
+  previousPart.hidden = !previous;
+  previousPart.textContent = previous ? '‹ Back to ' + previous.partNumber : '';
+}
+
+previousPart.addEventListener('click', () => {
+  const previous = partHistory.pop();
+  if (!previous) return;
+  findPartInput.value = previous.partNumber;
+  searchPart({openModels:previous.openModels, navigating:true});
+});
+
+function renderPartSearch(result, run, openModels, navigating) {
   const section = $('find-part-results');
   const models = new Set(result.partApplications.map(row => row.model_context).filter(Boolean));
   const truncated = result.partApplicationsTruncated;
@@ -761,8 +780,9 @@ function renderPartSearch(result, run, openModels) {
     replacement.className = 'part-replacement';
     replacement.append(node('span', result.replacement));
     replacement.addEventListener('click', () => {
+      partHistory.push({partNumber:result.partNumber, openModels:applications.open});
       findPartInput.value = result.replacement;
-      searchPart({openModels:true});
+      searchPart({openModels:true, navigating:true});
     });
     identity.append(replacement);
   }
@@ -797,7 +817,7 @@ function renderPartSearch(result, run, openModels) {
   const applications = createApplicableModels({result, extraContent});
   applications.open = openModels;
   section.append(applications);
-  if (openModels) {
+  if (navigating) {
     summary.tabIndex = -1;
     summary.focus({preventScroll:true});
     summary.scrollIntoView({block:'nearest'});
@@ -822,6 +842,8 @@ function clearPartSearchResults() {
 
 function resetPartSearch() {
   partSearchRun++;
+  partHistory.length = 0;
+  updatePreviousPart();
   $('find-part-status').textContent = '';
   clearPartSearchResults();
   findPartInput.value = '';
@@ -881,7 +903,9 @@ findPartForm.addEventListener('submit', event => {
   searchPart();
 });
 
-async function searchPart({openModels = false} = {}) {
+async function searchPart({openModels = false, navigating = false} = {}) {
+  if (!navigating) partHistory.length = 0;
+  updatePreviousPart();
   const run = ++partSearchRun;
   const query = findPartInput.value.trim();
   const status = $('find-part-status');
@@ -895,8 +919,8 @@ async function searchPart({openModels = false} = {}) {
     if (/^[A-Z0-9]{1,17}$/i.test(query)) {
       const result = await get('/api/find-part', {partNumber:query});
       if (run !== partSearchRun) return;
-      if (result.found) renderPartSearch(result, run, openModels);
-      if (openModels) {
+      if (result.found) renderPartSearch(result, run, openModels, navigating);
+      if (partHistory.length) {
         status.textContent = result.found ? '' : 'Replacement part ' + query + ' was not found in this catalogue.';
         return;
       }
