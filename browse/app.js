@@ -758,7 +758,6 @@ previousPart.addEventListener('click', () => {
 function renderPartSearch(result, run, openModels, navigating) {
   const section = $('find-part-results');
   const models = new Set(result.partApplications.map(row => row.model_context).filter(Boolean));
-  const truncated = result.partApplicationsTruncated;
   const representative = result.partApplications[0] ?? {};
   const partName = representative.pnc_description || result.partDetails?.part_spec?.text || 'Name unavailable';
   const quantities = new Set(result.partApplications.map(row => row.quantity));
@@ -774,7 +773,8 @@ function renderPartSearch(result, run, openModels, navigating) {
   const identity = node('div', '');
   identity.className = 'part-summary-identity';
   identity.append(node('p', 'Part number: ' + result.partNumber));
-  if (result.replacement && result.replacement !== result.partNumber) {
+  if (result.replacement && result.replacement !== result.partNumber &&
+      !partHistory.some(previous => previous.partNumber === result.replacement)) {
     const replacement = node('button', 'Superseded by: ');
     replacement.type = 'button';
     replacement.className = 'part-replacement';
@@ -786,16 +786,13 @@ function renderPartSearch(result, run, openModels, navigating) {
     });
     identity.append(replacement);
   }
-  const pncLabel = pncs.size > 1 ? 'PNCs: ' : 'PNC: ';
-  const pncValues = [...pncs];
-  identity.append(node('p', pncLabel + (pncValues.length ? pncValues.join(', ') + (truncated ? '…' : '') : '—')));
   identity.append(node('p', 'Part name: ' + partName));
   const partSpec = result.partDetails?.part_spec?.text?.trim();
   if (partSpec && partSpec !== partName) identity.append(node('p', 'Part spec: ' + partSpec));
   const add = addPartButton({number:result.partNumber, name:partName,
-    pnc:!truncated && pncs.size === 1 ? representative.pnc : undefined,
-    context:!truncated && models.size === 1 ? representative.model_context : '',
-    catalogueQty:!truncated && quantities.size === 1 ? representative.quantity : undefined,
+    pnc:pncs.size === 1 ? representative.pnc : undefined,
+    context:models.size === 1 ? representative.model_context : '',
+    catalogueQty:quantities.size === 1 ? representative.quantity : undefined,
     spec:result.partDetails?.part_spec?.text,
   }, 'Add', {iconOnly:true});
   if (add) identity.append(add);

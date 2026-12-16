@@ -77,11 +77,10 @@ export function createApplicableModels({result, partNumber, currentModel, extraC
 }
 
 function renderApplications(card, detailSection, count, result, currentModel) {
-  const truncated = result.partApplicationsTruncated;
   const applications = result.partApplications ?? [];
   const groups = groupApplications(applications);
   const modelCount = groups.filter(group => group.model).length;
-  count.textContent = modelCount + (truncated ? '+' : '') + (modelCount === 1 && !truncated ? ' model' : ' models');
+  count.textContent = modelCount + (modelCount === 1 ? ' model' : ' models');
   detailSection.replaceChildren();
   if (!applications.length) {
     detailSection.append(node('p', 'No applicable models found.'));
@@ -89,6 +88,28 @@ function renderApplications(card, detailSection, count, result, currentModel) {
   }
   const groupName = 'applicable-models-' + ++nextModelGroup;
   if (currentModel) groups.sort((a, b) => Number(b.model === currentModel) - Number(a.model === currentModel));
+  const filters = [];
+  if (modelCount > 20) {
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'part-model-search';
+    search.placeholder = 'Search model name or code';
+    search.setAttribute('aria-label', search.placeholder);
+    search.autocomplete = 'off';
+    search.spellcheck = false;
+    const empty = node('p', 'No matching models.');
+    empty.hidden = true;
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLowerCase();
+      let matches = 0;
+      for (const {details, label} of filters) {
+        details.hidden = !label.includes(query);
+        if (!details.hidden) matches++;
+      }
+      empty.hidden = matches > 0;
+    });
+    detailSection.append(search, empty);
+  }
   for (const {model, modelName, rows} of groups) {
     const modelDetails = node('details', '');
     modelDetails.className = 'part-model-details';
@@ -102,40 +123,48 @@ function renderApplications(card, detailSection, count, result, currentModel) {
     entryCount.className = 'part-model-count';
     modelSummary.append(modelLabel, entryCount);
     modelDetails.append(modelSummary);
-    const entries = node('div', '');
-    entries.className = 'part-entry-list';
-    const heading = node('div', '');
-    heading.className = 'part-entry-heading';
-    for (const label of ['Classification', 'Production date', 'Option / Qty']) heading.append(node('span', label));
-    entries.append(heading);
-    for (const row of rows) {
-      const entry = node('div', '');
-      entry.className = 'part-entry-row';
-      const classifications = node('div', '');
-      classifications.className = 'part-classifications';
-      const values = Array.isArray(row.classifications) ? row.classifications : [];
-      if (!values.length) classifications.append(node('span', 'Any'));
-      for (const item of values) {
-        if (!item?.code) continue;
-        classifications.append(createCodePopup(card, item.code, item.name));
-      }
-      const date = node('span', row.start_date || row.end_date
-        ? [row.start_date, row.end_date].filter(Boolean).join('–')
-        : 'Dates not listed');
-      date.className = 'part-entry-date';
-      const option = node('div', '');
-      option.className = 'part-entry-option';
-      if (row.opc) option.append(row.option_name
-        ? createCodePopup(card, row.opc, row.option_name, true)
-        : node('span', row.opc));
-      if (row.quantity) option.append(node('small', 'Qty ' + row.quantity));
-      entry.append(classifications, date, option);
-      entries.append(entry);
-    }
-    modelDetails.append(entries);
+    filters.push({details:modelDetails, label:[model, modelName].join(' ').toLowerCase()});
+    modelDetails.addEventListener('toggle', function showEntries() {
+      if (!modelDetails.open) return;
+      modelDetails.removeEventListener('toggle', showEntries);
+      modelDetails.append(createModelEntries(card, rows));
+    });
     detailSection.append(modelDetails);
   }
-  if (truncated) detailSection.append(node('p', 'Showing the first 500 catalogue entries.'));
+}
+
+function createModelEntries(card, rows) {
+  const entries = node('div', '');
+  entries.className = 'part-entry-list';
+  const heading = node('div', '');
+  heading.className = 'part-entry-heading';
+  for (const label of ['Classification', 'Production date', 'Option / Qty']) heading.append(node('span', label));
+  entries.append(heading);
+  for (const row of rows) {
+    const entry = node('div', '');
+    entry.className = 'part-entry-row';
+    const classifications = node('div', '');
+    classifications.className = 'part-classifications';
+    const values = Array.isArray(row.classifications) ? row.classifications : [];
+    if (!values.length) classifications.append(node('span', 'Any'));
+    for (const item of values) {
+      if (!item?.code) continue;
+      classifications.append(createCodePopup(card, item.code, item.name));
+    }
+    const date = node('span', row.start_date || row.end_date
+      ? [row.start_date, row.end_date].filter(Boolean).join('–')
+      : 'Dates not listed');
+    date.className = 'part-entry-date';
+    const option = node('div', '');
+    option.className = 'part-entry-option';
+    if (row.opc) option.append(row.option_name
+      ? createCodePopup(card, row.opc, row.option_name, true)
+      : node('span', row.opc));
+    if (row.quantity) option.append(node('small', 'Qty ' + row.quantity));
+    entry.append(classifications, date, option);
+    entries.append(entry);
+  }
+  return entries;
 }
 
 function groupApplications(applications) {

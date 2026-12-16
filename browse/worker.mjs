@@ -221,7 +221,7 @@ async function dispatch(request){
           WHERE cr.part_number=?
           GROUP BY cr.model_context,cr.catalogue,cr.pnc,d.text,cr.main_group,cr.sub_group,
             cr.start_date,cr.end_date,cr.quantity,cr.opc,cr.classifications_json,scope_main,scope_sub
-          ORDER BY cr.model_context,cr.catalogue,cr.pnc,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc LIMIT 501`;
+          ORDER BY cr.model_context,cr.catalogue,cr.pnc,cr.main_group,cr.sub_group,cr.start_date,cr.end_date,cr.opc`;
         const partRows=mainDb.exec({sql:applicationSql,bind:[partNumber],rowMode:'object',returnValue:'resultRows'});
         const fallbackModels = singleCatalogueModels(mainDb, partRows);
         const sharedModels = sharedCatalogueModels(mainDb, partRows);
@@ -240,7 +240,7 @@ async function dispatch(request){
             labelsByScope.get(key).set(label.code,label.text?.trim()??'');
           }
         }
-        const optionCodes=[...new Set(partRows.slice(0,500).map(row=>row.opc).filter(Boolean))];
+        const optionCodes=[...new Set(partRows.map(row=>row.opc).filter(Boolean))];
         const optionNames=new Map();
         if(optionCodes.length){
           const labels=mainDb.exec({sql:`SELECT o.code, d.text FROM oinfo o
@@ -269,8 +269,7 @@ async function dispatch(request){
         return {
           partNumber,
           found:partRows.length>0||evidence.status!=='not_found',
-          partApplications:applications.slice(0,500),
-          partApplicationsTruncated:partRows.length>500,
+          partApplications:applications,
           partDetails:primary?.pbook?.descriptions??null,
           replacement:evidence.pbook_immediate,
           replacementTrace:evidence.pbook_trace,
